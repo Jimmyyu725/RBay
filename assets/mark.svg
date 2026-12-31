@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="80" y1="80" x2="944" y2="944">
+      <stop offset="0%" stop-color="#48302E"/>
+      <stop offset="50%" stop-color="#232734"/>
+      <stop offset="100%" stop-color="#0F1823"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="34%" cy="22%" r="68%">
+      <stop offset="0%" stop-color="#FE8337" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#FE8337" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFDDB9" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#E77432" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF1D9"/>
+      <stop offset="55%" stop-color="#FCC78A"/>
+      <stop offset="100%" stop-color="#E7803D"/>
+    </linearGradient>
+    <linearGradient id="iceBay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE5C0"/>
+      <stop offset="100%" stop-color="#F5935A"/>
+    </linearGradient>
+    <linearGradient id="bayFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFAA64" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#F46120" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="mint" gradientUnits="userSpaceOnUse" x1="176" y1="516" x2="848" y2="516">
+      <stop offset="0%" stop-color="#FF6330"/>
+      <stop offset="55%" stop-color="#FF873A"/>
+      <stop offset="100%" stop-color="#FFBA64"/>
+    </linearGradient>
+  </defs>
+
+
+  <rect x="80" y="80" width="864" height="864" rx="196" fill="url(#bg)"/>
+  <rect x="80" y="80" width="864" height="864" rx="196" fill="url(#sheen)"/>
+  <rect x="92" y="92" width="840" height="840" rx="184" fill="none" stroke="url(#rim)" stroke-width="8"/>
+
+
+  <rect x="196" y="224" width="632" height="576" rx="72" fill="#181820" fill-opacity="0.34" stroke="url(#ice)" stroke-width="32"/>
+
+  <rect x="260" y="286" width="128" height="452" rx="28" fill="url(#bayFill)" stroke="url(#iceBay)" stroke-width="24"/>
+  <rect x="448" y="286" width="128" height="452" rx="28" fill="url(#bayFill)" stroke="url(#iceBay)" stroke-width="24"/>
+  <rect x="636" y="286" width="128" height="452" rx="28" fill="url(#bayFill)" stroke="url(#iceBay)" stroke-width="24"/>
+
+
+  <rect x="296" y="684" width="56" height="16" rx="8" fill="#FFD5A0" fill-opacity="0.90"/>
+  <rect x="484" y="684" width="56" height="16" rx="8" fill="#FFD5A0" fill-opacity="0.90"/>
+  <rect x="672" y="684" width="56" height="16" rx="8" fill="#FFD5A0" fill-opacity="0.90"/>
+
+
+  <path d="M 176 516 L 336 516 L 386 446 L 436 584 L 512 366 L 586 634 L 642 516 L 840 516"
+        fill="none" stroke="url(#bg)" stroke-width="88" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 176 516 L 336 516 L 386 446 L 436 584 L 512 366 L 586 634 L 642 516 L 840 516"
+        fill="none" stroke="url(#mint)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <circle cx="840" cy="516" r="46" fill="#FF873A" fill-opacity="0.22"/>
+  <circle cx="840" cy="516" r="24" fill="#FFD080"/>
+</svg>

@@ -1,0 +1,529 @@
+mod chart;
+mod connect;
+use crate::config::Remote;
+use connect::{Editor, Household};
+mod kit;
+mod pages;
+use crate::{
+    feed::{self, Feed, Store},
+    model::{self, Period, clock},
+};
+use chart::*;
+use gpui::{prelude::*, *};
+use kit::*;
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Page {
+    Overview,
+    Storage,
+    Network,
+    Containers,
+    Files,
+    Services,
+    Connection,
+    Performance,
+}
+impl Page {
+    fn info(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Overview => ("系统概览", "overview"),
+            Self::Storage => ("存储空间", "drive"),
+            Self::Network => ("网络流量", "network"),
+            Self::Containers => ("Docker 容器", "cube"),
+            Self::Files => ("共享文件", "folder"),
+            Self::Services => ("服务中心", "apps"),
+            Self::Connection => ("设备与连接", "wifi"),
+            Self::Performance => ("性能详情", "activity"),
+        }
+    }
+}
+
+pub struct Dashboard {
+    store: Store,
+    active: Option<Remote>,
+    epoch: u64,
+    hosts: Household,
+    editor: Option<Editor>,
+
+    agent: ureq::Agent,
+    focus: FocusHandle,
+    page: Page,
+    span: u32,
+    period: Period,
+    metric: Metric,
+    hover: Option<f64>,
+    paused: bool,
+    manual: bool,
+    filter: usize,
+    expanded: Option<String>,
+    copied: Option<String>,
+    scroll: ScrollHandle,
+    traffic_services: bool,
+}
+
+impl Dashboard {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>, active: Option<Remote>) -> Self {
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        let mut view = Self {
+            store: Store::default(),
+            active,
+            epoch: 0,
+            hosts: Household::new(),
+            editor: None,
+            agent: feed::client(),
+            focus,
+            page: Page::Overview,
+            span: 900,
+            period: Period::Day,
+            metric: Metric::Cpu,
+            hover: None,
+            paused: false,
+            manual: false,
+            filter: 0,
+            expanded: None,
+            copied: None,
+            scroll: ScrollHandle::new(),
+            traffic_services: false,
+        };
+        view.poll(false, cx);
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(500))
+                    .await;
+                if this
+                    .update(cx, |view, cx| {
+                        if !view.paused {
+                            view.poll(false, cx)
+                        }
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+        view
+    }
+
+    fn poll(&mut self, manual: bool, cx: &mut Context<Self>) {
+        if manual && self.active.is_some() {
+            self.manual = true;
+            cx.notify();
+        }
+        for feed in Feed::ALL {
+            let status = &mut self.store.status[feed as usize];
+            if status.busy || (!manual && !status.due()) {
+                continue;
+            }
+            status.start(feed);
+            let Some(remote) = self.active.clone() else {
+                self.store
+                    .finish(feed, Ok(crate::demo::sample(feed)), Duration::ZERO);
+                cx.notify();
+                continue;
+            };
+            let epoch = self.epoch;
+            let client = self.agent.clone();
+            let started = Instant::now();
+            let job = cx.background_spawn(async move { feed::read(&client, feed, &remote) });
+            cx.spawn(async move |this, cx| {
+                let result = job.await;
+                let _ = this.update(cx, |view, cx| {
+                    if view.epoch != epoch {
+                        return;
+                    }
+                    view.store.finish(feed, result, started.elapsed());
+                    if !view.store.status.iter().any(|s| s.busy) {
+                        view.manual = false;
+                    }
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+    }
+
+    fn pause(&mut self, cx: &mut Context<Self>) {
+        self.paused = !self.paused;
+        if !self.paused {
+            self.poll(true, cx);
+        }
+        cx.notify();
+    }
+    fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        // A page-local button can disappear before the next key is dispatched.
+        self.focus.focus(window, cx);
+        self.editor = None;
+        self.hosts.cancel_pending();
+        self.page = page;
+        self.hover = None;
+        self.expanded = None;
+        self.copied = None;
+        self.scroll.set_offset(point(px(0.), px(0.)));
+        cx.notify();
+    }
+    fn state(&self) -> (&'static str, u32) {
+        if self.paused {
+            ("已暂停", MUTED)
+        } else if self.active.is_none() {
+            ("离线演示", BLUE)
+        } else if self.store.problem(Feed::Live).is_some() {
+            ("连接异常", RED)
+        } else if self.store.live.is_none() {
+            ("连接中", ORANGE)
+        } else {
+            ("在线", GREEN)
+        }
+    }
+    fn nav(&self, page: Page, cx: &Context<Self>) -> Stateful<Div> {
+        let (name, key) = page.info();
+        let selected =
+            self.page == page || (page == Page::Overview && self.page == Page::Performance);
+        let color = if selected { BLUE } else { TEXT };
+        row()
+            .id(name)
+            .control(name)
+            .aria_selected(selected)
+            .gap(px(11.))
+            .rounded(px(9.))
+            .h(px(39.))
+            .px(px(12.))
+            .cursor_pointer()
+            .when(selected, |d| d.bg(rgb(0xfbe2d4)))
+            .when(!selected, |d| d.hover(|s| s.bg(rgb(0xe7ecf5))))
+            .child(icon(key, 17., color))
+            .child(text(name, 14., color).font_weight(if selected {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::MEDIUM
+            }))
+            .when(page == Page::Containers, |d| {
+                d.when_some(self.store.live.as_ref(), |d, live| {
+                    let count = live.info.containers.len();
+                    d.child(gap()).child(
+                        bold(count.to_string(), 11., color)
+                            .px(px(6.))
+                            .rounded(px(5.))
+                            .bg(rgb(color).alpha(0.09)),
+                    )
+                })
+            })
+            .on_click(cx.listener(move |this, _, window, cx| this.go(page, window, cx)))
+    }
+    fn sidebar(&self, cx: &Context<Self>, compact: bool) -> Div {
+        let mut sidebar = col()
+            .flex_none()
+            .w(px(if compact { 176. } else { 196. }))
+            .h_full()
+            .bg(rgb(0xf2f3f6))
+            .border_r_1()
+            .border_color(rgb(0xdfe6f0))
+            .px(px(12.))
+            .pb(px(14.))
+            .child(
+                col()
+                    .h(px(108.))
+                    .flex_none()
+                    .justify_end()
+                    .pb(px(16.))
+                    .pl(px(8.))
+                    .on_mouse_down(MouseButton::Left, move |event, w, _| drag(event, w))
+                    .child(
+                        row()
+                            .gap(px(8.))
+                            .child(art(include_bytes!("../../assets/mark.svg"), 34., 34.))
+                            .child(bold("RBay", 20., INK)),
+                    ),
+            );
+        for (section, pages) in [
+            (
+                "监控",
+                &[
+                    Page::Overview,
+                    Page::Storage,
+                    Page::Network,
+                    Page::Containers,
+                ][..],
+            ),
+            ("资源", &[Page::Files, Page::Services][..]),
+        ] {
+            sidebar = sidebar.child(
+                bold(section, 11.5, MUTED)
+                    .pl(px(12.))
+                    .mt(px(10.))
+                    .mb(px(7.)),
+            );
+            for &page in pages {
+                sidebar = sidebar.child(self.nav(page, cx).mb(px(3.)))
+            }
+        }
+        if !compact && !self.hosts.profiles.is_empty() {
+            sidebar = sidebar.child(
+                bold("我的设备", 11.5, MUTED)
+                    .pl(px(12.))
+                    .mt(px(12.))
+                    .mb(px(6.)),
+            );
+            for (id, p) in self.hosts.profiles.iter().take(3).enumerate() {
+                let current = self.active.as_ref().is_some_and(|r| r.profile.url == p.url);
+                sidebar = sidebar.child(
+                    row()
+                        .id(("profile", id))
+                        .control(p.name.clone())
+                        .h(px(36.))
+                        .px(px(12.))
+                        .rounded(px(8.))
+                        .gap(px(9.))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(rgb(SKY)))
+                        .child(icon("server", 16., if current { BLUE } else { MUTED }))
+                        .child(text(p.name.clone(), 13., TEXT).flex_1().truncate())
+                        .when(current, |s| s.child(dot(GREEN, 6.)))
+                        .on_click(cx.listener(move |s, _, w, cx| s.choose(id, w, cx))),
+                );
+            }
+        }
+        let (status, color) = self.state();
+        let warn = Feed::ALL.iter().any(|&f| self.store.problem(f).is_some());
+        sidebar.child(gap()).child(line()).child(
+            row()
+                .id("connection")
+                .control("设备与连接")
+                .gap(px(10.))
+                .p(px(10.))
+                .mt(px(4.))
+                .rounded(px(10.))
+                .when(self.page == Page::Connection, |s| s.bg(rgb(SKY)))
+                .hover(|s| s.bg(rgb(0xe4ebf5)))
+                .cursor_pointer()
+                .child(tile("wifi", if warn { ORANGE } else { color }, 30.))
+                .child(
+                    col()
+                        .gap(px(2.))
+                        .child(bold("设备与连接", 13., INK))
+                        .child(text(
+                            if warn && color == GREEN {
+                                "部分数据异常"
+                            } else if color == GREEN {
+                                "每 2 秒刷新"
+                            } else {
+                                status
+                            },
+                            11.5,
+                            if warn { ORANGE } else { MUTED },
+                        )),
+                )
+                .child(gap())
+                .child(icon("chevron", 13., MUTED))
+                .on_click(cx.listener(|this, _, window, cx| this.go(Page::Connection, window, cx))),
+        )
+    }
+    fn titlebar(&self, cx: &Context<Self>) -> Div {
+        let label = if self.active.is_none() && !self.paused {
+            "本地演示数据".into()
+        } else if self.manual {
+            "正在刷新".into()
+        } else if self.paused {
+            "自动刷新已暂停".into()
+        } else if let Some(live) = &self.store.live {
+            format!("{} 更新", clock(live.sample.t, "%H:%M:%S"))
+        } else if self.store.problem(Feed::Live).is_some() {
+            "连接失败，正在重试".into()
+        } else {
+            "正在连接…".into()
+        };
+        row()
+            .flex_none()
+            .h(px(69.))
+            .px(px(24.))
+            .gap(px(8.))
+            .child(
+                row()
+                    .h_full()
+                    .flex_1()
+                    .gap(px(10.))
+                    .on_mouse_down(MouseButton::Left, move |event, w, _| drag(event, w))
+                    .child(bold(self.page.info().0, 22., INK))
+                    .child(gap())
+                    .child(text(label, 12.5, MUTED).mr(px(6.))),
+            )
+            .when(self.page != Page::Connection, |d| {
+                d.child(
+                    row()
+                        .id("add-device")
+                        .control(if self.active.is_none() {
+                            "连接设备"
+                        } else {
+                            "切换设备"
+                        })
+                        .focus_visible(|s| s.bg(rgb(0x873118)))
+                        .cursor_pointer()
+                        .h(px(32.))
+                        .gap(px(6.))
+                        .px(px(12.))
+                        .rounded(px(8.))
+                        .bg(rgb(if self.active.is_none() { BLUE } else { INK }))
+                        .hover(|s| s.bg(rgb(0x9c3818)))
+                        .child(icon("server", 16., WHITE))
+                        .child(bold(
+                            if self.active.is_none() {
+                                "连接设备"
+                            } else {
+                                "切换设备"
+                            },
+                            13.,
+                            WHITE,
+                        ))
+                        .on_click(
+                            cx.listener(|s, _, window, cx| s.go(Page::Connection, window, cx)),
+                        ),
+                )
+            })
+            .child(
+                button("pause")
+                    .control(if self.paused {
+                        "继续自动刷新"
+                    } else {
+                        "暂停自动刷新"
+                    })
+                    .child(icon(if self.paused { "play" } else { "pause" }, 15., TEXT))
+                    .child(text(if self.paused { "继续" } else { "暂停" }, 12.5, TEXT))
+                    .on_click(cx.listener(|this, _, _, cx| this.pause(cx))),
+            )
+            .child(
+                button("refresh")
+                    .control("刷新全部")
+                    .child(icon("refresh", 15., BLUE))
+                    .child(bold("刷新", 12.5, BLUE))
+                    .on_click(cx.listener(|this, _, _, cx| this.poll(true, cx))),
+            )
+    }
+
+    fn notice(&self, cx: &Context<Self>) -> Option<Stateful<Div>> {
+        let feed = match self.page {
+            Page::Storage => Feed::Storage,
+            Page::Services => Feed::Services,
+            Page::Network if self.store.problem(Feed::Traffic).is_some() => Feed::Traffic,
+            Page::Connection | Page::Files => return None,
+            _ => Feed::Live,
+        };
+        let message = self.store.problem(feed)?;
+        if self.paused && self.store.state(feed).error.is_none() {
+            return None;
+        }
+        let suffix = if feed != Feed::Storage && self.store.state(feed).updated.is_some() {
+            "，保留上次结果"
+        } else {
+            ""
+        };
+        Some(
+            row()
+                .id("details")
+                .control("查看连接问题")
+                .cursor_pointer()
+                .bg(rgb(0xfff3df))
+                .px(px(14.))
+                .rounded(px(9.))
+                .h(px(38.))
+                .flex_none()
+                .child(text(
+                    format!("{}：{message}{suffix}", feed.label()),
+                    13.,
+                    0x93591c,
+                ))
+                .child(gap())
+                .child(text("查看详情", 13., 0x93591c))
+                .child(icon("chevron", 14., 0x93591c))
+                .on_click(cx.listener(|this, _, window, cx| this.go(Page::Connection, window, cx))),
+        )
+    }
+}
+
+fn drag(event: &MouseDownEvent, w: &mut Window) {
+    if event.click_count == 2 {
+        w.zoom_window()
+    } else {
+        w.start_window_move()
+    }
+}
+
+impl Render for Dashboard {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let height = f32::from(w.viewport_size().height);
+        let width = f32::from(w.viewport_size().width);
+        let compact = height < 690. || width < 1050.;
+        let content = match self.page {
+            Page::Overview => self.overview(height, width, cx),
+            Page::Performance => self.performance(cx),
+            Page::Storage => self.storage(cx),
+            Page::Network => self.network(cx),
+            Page::Containers => self.containers(cx),
+            Page::Files => self.files(cx),
+            Page::Services => self.services(cx),
+            Page::Connection => self.connection(cx),
+        };
+        let body = col()
+            .id("scroller")
+            .track_scroll(&self.scroll)
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .child(
+                col()
+                    .flex_none()
+                    .w_full()
+                    .px(px(24.))
+                    .pb(px(23.))
+                    .gap(px(14.))
+                    .children(self.notice(cx))
+                    .child(content),
+            );
+        row()
+            .id("rbay")
+            .role(Role::Application)
+            .aria_label(format!("RBay · {}", self.page.info().0))
+            .size_full()
+            .bg(rgb(0xf8f9fb))
+            .text_color(rgb(INK))
+            .track_focus(&self.focus)
+            .on_action(|_: &crate::FocusNext, w, cx| w.focus_next(cx))
+            .on_action(|_: &crate::FocusPrevious, w, cx| w.focus_prev(cx))
+            .on_action(|_: &crate::Close, w, _| w.remove_window())
+            .on_action(|_: &crate::Minimize, w, _| w.minimize_window())
+            .on_action(|_: &crate::FullScreen, w, _| w.toggle_fullscreen())
+            .on_action(cx.listener(|s, _: &crate::Pause, _, cx| s.pause(cx)))
+            .on_action(cx.listener(|s, _: &crate::Refresh, _, cx| s.poll(true, cx)))
+            .on_action(
+                cx.listener(|s, _: &crate::Overview, window, cx| s.go(Page::Overview, window, cx)),
+            )
+            .on_action(
+                cx.listener(|s, _: &crate::Storage, window, cx| s.go(Page::Storage, window, cx)),
+            )
+            .on_action(
+                cx.listener(|s, _: &crate::Network, window, cx| s.go(Page::Network, window, cx)),
+            )
+            .on_action(cx.listener(|s, _: &crate::Containers, window, cx| {
+                s.go(Page::Containers, window, cx)
+            }))
+            .on_action(cx.listener(|s, _: &crate::Files, window, cx| s.go(Page::Files, window, cx)))
+            .on_action(
+                cx.listener(|s, _: &crate::Services, window, cx| s.go(Page::Services, window, cx)),
+            )
+            .on_action(cx.listener(|s, _: &crate::Connection, window, cx| {
+                s.go(Page::Connection, window, cx)
+            }))
+            .child(self.sidebar(cx, compact))
+            .child(
+                col()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(self.titlebar(cx))
+                    .child(body),
+            )
+    }
+}
