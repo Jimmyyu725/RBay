@@ -1,4 +1,5 @@
 //! Only non-secret profile metadata is saved. Tokens are bound to an exact origin in memory.
+use crate::i18n::msg;
 use serde::{Deserialize, Serialize};
 use std::{
     env, fs,
@@ -10,16 +11,14 @@ use std::{
 use url::{Host, Url};
 
 pub const LOCAL: &str = "http://127.0.0.1:8791";
-const INVALID: &str = "地址无效。请输入 HTTPS 地址，或使用本机回环地址。";
-const BAD_CONFIG: &str = "无法读取设备列表。请检查 RBay 的 servers.json，原文件已保留。";
 
 fn base(input: &str) -> Result<Url, String> {
     let raw = input.trim();
     if raw.is_empty() || raw.chars().any(char::is_control) || raw.contains('\\') || raw.len() > 1024
     {
-        return Err(INVALID.into());
+        return Err(msg::invalid_address().into());
     }
-    let url = Url::parse(raw).map_err(|_| INVALID)?;
+    let url = Url::parse(raw).map_err(|_| msg::invalid_address())?;
     if url.host().is_none()
         || url.fragment().is_some()
         || url.query().is_some()
@@ -29,7 +28,7 @@ fn base(input: &str) -> Result<Url, String> {
             .split_once("://")
             .is_none_or(|(_, s)| s.split('/').next().unwrap_or_default().contains('@'))
     {
-        return Err("地址中请勿包含账号、密码、查询参数或片段。".into());
+        return Err(msg::url_no_secrets().into());
     }
     Ok(url)
 }
@@ -42,15 +41,15 @@ pub fn endpoint(input: &str) -> Result<String, String> {
         _ => false,
     };
     if url.scheme() != "https" && !(url.scheme() == "http" && loopback) {
-        return Err(INVALID.into());
+        return Err(msg::invalid_address().into());
     }
     Ok(url.as_str().trim_end_matches('/').to_owned())
 }
 
 fn share(input: &str) -> Result<String, String> {
-    let url = base(input).map_err(|_| "共享路径应为 smb://主机/共享名，不含用户名或密码。")?;
+    let url = base(input).map_err(|_| msg::invalid_share())?;
     if url.scheme() != "smb" || url.port().is_some() || url.path().trim_matches('/').is_empty() {
-        return Err("共享路径应为 smb://主机/共享名。".into());
+        return Err(msg::share_format().into());
     }
     Ok(url.as_str().to_owned())
 }
@@ -92,7 +91,7 @@ impl Profile {
     ) -> Result<Self, String> {
         let url = endpoint(address)?;
         if portal && !url.starts_with("https://") {
-            return Err("免令牌门户仅支持 HTTPS。".into());
+            return Err(msg::portal_https().into());
         }
         let name = name.trim();
         let name = if name.is_empty() {
@@ -101,7 +100,7 @@ impl Profile {
             name.to_string()
         };
         if name.chars().count() > 64 || name.chars().any(char::is_control) {
-            return Err("名称最多 64 个字符。".into());
+            return Err(msg::name_limit().into());
         }
         fn entries(s: &str) -> impl Iterator<Item = &str> {
             s.split([',', '，', '\n'])
@@ -110,10 +109,10 @@ impl Profile {
         }
         let shares = entries(shares).map(share).collect::<Result<Vec<_>, _>>()?;
         let links = entries(links)
-            .map(|s| service_link(s).ok_or("快捷链接仅支持不含账号和参数的 HTTPS 网址。"))
+            .map(|s| service_link(s).ok_or(msg::link_https()))
             .collect::<Result<Vec<_>, _>>()?;
         if shares.len() > 32 || links.len() > 32 {
-            return Err("每台设备最多添加 32 个共享和 32 个快捷链接。".into());
+            return Err(msg::links_limit().into());
         }
         Ok(Self {
             name,
@@ -134,13 +133,13 @@ impl Remote {
     pub fn new(profile: Profile, secret: &str) -> Result<Self, String> {
         let token = if profile.portal {
             if !secret.is_empty() {
-                return Err("门户模式不会发送令牌，请清空令牌输入框。".into());
+                return Err(msg::portal_no_token().into());
             }
             None
         } else {
             if !(24..=1024).contains(&secret.len()) || !secret.bytes().all(|b| b.is_ascii_graphic())
             {
-                return Err("请输入 24 至 1024 个非空白 ASCII 字符的采集端令牌。".into());
+                return Err(msg::token_length().into());
             }
             Some(Arc::from(secret))
         };
@@ -152,17 +151,18 @@ pub fn path() -> Result<PathBuf, String> {
     let home = env::var_os("HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
-        .ok_or(BAD_CONFIG)?;
+        .ok_or(msg::invalid_profiles())?;
     Ok(home.join("Library/Application Support/RBay/servers.json"))
 }
 
 pub fn load(p: &Path) -> Result<Vec<Profile>, String> {
     let raw = match fs::read(p) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(vec![]),
-        Err(_) => return Err(BAD_CONFIG.into()),
+        Err(_) => return Err(msg::invalid_profiles().into()),
         Ok(bytes) => bytes,
     };
-    let profiles: Vec<Profile> = serde_json::from_slice(&raw).map_err(|_| BAD_CONFIG)?;
+    let profiles: Vec<Profile> =
+        serde_json::from_slice(&raw).map_err(|_| msg::invalid_profiles())?;
     let mut result = Vec::new();
     for s in profiles {
         let profile = Profile::new(
@@ -172,9 +172,9 @@ pub fn load(p: &Path) -> Result<Vec<Profile>, String> {
             &s.links.join(","),
             s.portal,
         )
-        .map_err(|_| BAD_CONFIG)?;
+        .map_err(|_| msg::invalid_profiles())?;
         if result.iter().any(|v: &Profile| v.url == profile.url) {
-            return Err(BAD_CONFIG.into());
+            return Err(msg::invalid_profiles().into());
         }
         result.push(profile);
     }
@@ -183,7 +183,7 @@ pub fn load(p: &Path) -> Result<Vec<Profile>, String> {
 
 pub fn write(p: &Path, before: &[Profile], after: &[Profile]) -> Result<(), String> {
     if load(p)? != before {
-        return Err("设备列表已被修改，请重新打开应用再试。".into());
+        return Err(msg::profiles_changed().into());
     }
     let save = || -> io::Result<()> {
         let dir = p.parent().ok_or(io::ErrorKind::InvalidInput)?;
@@ -207,7 +207,7 @@ pub fn write(p: &Path, before: &[Profile], after: &[Profile]) -> Result<(), Stri
         }
         save
     };
-    save().map_err(|_| "写入设备列表失败，请检查应用支持目录权限。".into())
+    save().map_err(|_| msg::profiles_write().into())
 }
 
 #[cfg(test)]

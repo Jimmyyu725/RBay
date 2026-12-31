@@ -7,14 +7,14 @@
   <key>CFBundleName</key><string>RBay</string>
   <key>CFBundleDisplayName</key><string>RBay</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>0.2.0</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>CFBundleIconFile</key><string>RBay.icns</string>
-  <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
-  <key>CFBundleLocalizations</key><array><string>zh_CN</string></array>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string><string>zh-Hant</string><string>ja</string><string>ko</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>nl</string><string>pl</string><string>pt-BR</string><string>ru</string></array>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
-  <key>NSLocalNetworkUsageDescription</key><string>连接你添加的主机以读取性能指标。</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Read metrics from hosts you add.</string>
 </dict></plist>

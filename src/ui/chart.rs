@@ -1,4 +1,5 @@
 use super::{Dashboard, kit::*};
+use crate::i18n::msg;
 use crate::model::*;
 use gpui::{prelude::*, *};
 use std::{cell::Cell, rc::Rc};
@@ -18,14 +19,14 @@ impl Metric {
     pub const CARDS: [Self; 4] = [Self::Cpu, Self::Ram, Self::Temperature, Self::Disk];
     pub fn label(self) -> &'static str {
         match self {
-            Self::Cpu => "CPU 使用率",
-            Self::Ram => "内存使用率",
-            Self::Temperature => "CPU 温度",
-            Self::Disk => "磁盘 I/O",
-            Self::Read => "读取",
-            Self::Write => "写入",
-            Self::Rx => "下载",
-            Self::Tx => "上传",
+            Self::Cpu => msg::cpu(),
+            Self::Ram => msg::memory(),
+            Self::Temperature => msg::cpu_temp(),
+            Self::Disk => msg::disk_io(),
+            Self::Read => msg::read(),
+            Self::Write => msg::write(),
+            Self::Rx => msg::download(),
+            Self::Tx => msg::upload(),
         }
     }
     pub fn icon(self) -> &'static str {
@@ -316,7 +317,11 @@ impl Dashboard {
                 .child(text(clock(s.t, "%H:%M:%S"), 12., BLUE))
         }
         let mut ranges = tabs();
-        for (n, title) in [(300, "5 分"), (900, "15 分"), (3600, "1 小时")] {
+        for (n, title) in [
+            (300, msg::five_minutes()),
+            (900, msg::fifteen_minutes()),
+            (3600, msg::one_hour()),
+        ] {
             ranges = ranges.child(tab(format!("period-{n}"), title, self.span == n).on_click(
                 cx.listener(move |this, _, _, cx| {
                     this.span = n;
@@ -326,7 +331,7 @@ impl Dashboard {
             ));
         }
         let title = if m == Metric::Rx {
-            "网络速率"
+            msg::net_speed()
         } else {
             m.label()
         };
@@ -334,7 +339,7 @@ impl Dashboard {
             row().h(px(h + 32.)).justify_center().child(text(
                 self.store
                     .problem(crate::feed::Feed::History)
-                    .unwrap_or("等待采样数据…")
+                    .unwrap_or(msg::waiting_sample())
                     .to_string(),
                 13.,
                 MUTED,
@@ -346,7 +351,12 @@ impl Dashboard {
             .flex_1()
             .min_w_0()
             .p(px(20.))
-            .child(row().child(heading(title)).child(gap()).child(ranges))
+            .child(
+                row()
+                    .child(heading(title).min_w_0().truncate())
+                    .child(gap())
+                    .child(ranges),
+            )
             .child(legend)
             .child(graph)
     }

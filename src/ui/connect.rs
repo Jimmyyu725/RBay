@@ -1,5 +1,6 @@
 use super::*;
 use crate::config::{self, Profile, Remote};
+use crate::i18n::msg;
 use objc2::{MainThreadMarker, MainThreadOnly, rc::Retained};
 use objc2_app_kit::{NSColor, NSFont, NSSecureTextField, NSTextField};
 use objc2_foundation::{NSRect, NSString};
@@ -18,7 +19,7 @@ impl Field {
         window: &mut Window,
         cx: &mut App,
     ) -> Result<Self, String> {
-        let mtm = MainThreadMarker::new().ok_or("请在应用主线程打开输入框。")?;
+        let mtm = MainThreadMarker::new().ok_or(msg::main_thread())?;
         let field: Retained<NSTextField> = if secret {
             NSSecureTextField::initWithFrame(NSSecureTextField::alloc(mtm), NSRect::default())
                 .into_super()
@@ -40,7 +41,7 @@ impl Field {
         // SAFETY: a freshly allocated NSTextField is an unattached NSView on this main thread.
         // GPUI retains it for the lifetime of the native view and manages its frame.
         let view = unsafe { NativeView::new(NonNull::from(&*field).cast(), window, cx) }
-            .map_err(|_| "当前系统不支持原生输入框。")?;
+            .map_err(|_| msg::native_field())?;
         view.set_background(rgb(WHITE), cx);
         Ok(Self { view, field })
     }
@@ -51,10 +52,12 @@ impl Field {
         col()
             .gap(px(6.))
             .child(
-                row()
-                    .gap(px(10.))
-                    .child(bold(label, 13., INK))
-                    .child(text(hint, 12., MUTED)),
+                row().gap(px(10.)).child(bold(label, 13., INK)).child(
+                    text(hint, 12., MUTED)
+                        .min_w_0()
+                        .flex_1()
+                        .whitespace_normal(),
+                ),
             )
             .child(
                 div()
@@ -92,7 +95,13 @@ impl Editor {
         Ok(Self {
             index,
             portal: p.is_some_and(|v| v.portal),
-            name: Field::new("例如：工作室", p.map_or("", |p| &p.name), false, window, cx)?,
+            name: Field::new(
+                msg::name_placeholder(),
+                p.map_or("", |p| &p.name),
+                false,
+                window,
+                cx,
+            )?,
             address: Field::new(
                 "https://nas.example.org",
                 p.map_or(config::LOCAL, |p| &p.url),
@@ -100,7 +109,7 @@ impl Editor {
                 window,
                 cx,
             )?,
-            token: Field::new("输入采集端配置的访问令牌", "", true, window, cx)?,
+            token: Field::new(msg::token_placeholder(), "", true, window, cx)?,
             shares: Field::new(
                 "smb://nas.local/Shared",
                 &p.map(|p| p.shares.join(", ")).unwrap_or_default(),
@@ -163,7 +172,7 @@ impl Household {
             .enumerate()
             .any(|(i, other)| Some(i) != editing && other.url == p.url)
         {
-            return Err("此地址已存在。请编辑已有设备。".into());
+            return Err(msg::duplicate_url().into());
         }
         let old = if let Some(i) = editing {
             Some(std::mem::replace(&mut next[i], p.clone()))
@@ -345,7 +354,7 @@ impl Dashboard {
 
     fn form(&self, f: &Editor, cx: &Context<Self>) -> Div {
         let mut modes = tabs();
-        for (portal, name) in [(false, "RBay Agent"), (true, "兼容门户")] {
+        for (portal, name) in [(false, "RBay Agent"), (true, msg::portal_mode())] {
             modes = modes.child(tab(name, name, f.portal == portal).on_click(cx.listener(
                 move |s, _, w, cx| {
                     if !s.hosts.testing
@@ -368,20 +377,20 @@ impl Dashboard {
             .child(
                 row()
                     .child(heading(if f.index.is_some() {
-                        "连接已保存的设备"
+                        msg::saved_device()
                     } else {
-                        "添加设备"
+                        msg::add_device()
                     }))
                     .child(gap())
                     .child(modes),
             )
-            .child(f.name.input("设备名称", "可选，默认使用主机地址"))
+            .child(f.name.input(msg::device_name(), msg::name_hint()))
             .child(f.address.input(
-                "接口地址",
+                msg::endpoint(),
                 if f.portal {
-                    "只读 HTTPS 门户，不发送令牌"
+                    msg::portal_hint()
                 } else {
-                    "HTTPS 或本机回环地址，可通过 SSH 转发"
+                    msg::agent_hint()
                 },
             ));
         if !f.portal {
@@ -389,32 +398,26 @@ impl Dashboard {
                 .index
                 .is_some_and(|i| self.hosts.tokens.contains_key(&self.hosts.profiles[i].url));
             form = form.child(f.token.input(
-                "访问令牌",
+                msg::token(),
                 if reuse {
-                    "地址不变时，留空沿用本次会话的令牌"
+                    msg::reuse_token()
                 } else {
-                    "仅在本次会话使用，退出后需重新输入"
+                    msg::token_hint()
                 },
             ));
         }
         form = form
-            .child(f.shares.input(
-                "SMB 共享",
-                "选填，例如 smb://nas.local/Shared。多个路径用逗号分隔。",
-            ))
-            .child(f.links.input(
-                "服务快捷链接",
-                "选填，例如 https://photos.example.org。多个地址用逗号分隔。",
-            ))
+            .child(f.shares.input(msg::smb_shares(), msg::shares_hint()))
+            .child(f.links.input(msg::shortcuts(), msg::links_hint()))
             .child(line());
         let msg = self
             .hosts
             .message
             .as_deref()
             .unwrap_or(if self.hosts.testing {
-                "正在检查实时接口…"
+                msg::checking_live()
             } else {
-                "验证成功后保存设备信息，不保存令牌。"
+                msg::saved_hint()
             });
         form.child(
             row()
@@ -430,21 +433,22 @@ impl Dashboard {
                         },
                     )
                     .flex_1()
-                    .truncate(),
+                    .min_w_0()
+                    .whitespace_normal(),
                 )
                 .child(
                     button("cancel")
-                        .control("取消")
-                        .child(text("取消", 13., TEXT))
+                        .control(msg::cancel())
+                        .child(text(msg::cancel(), 13., TEXT))
                         .on_click(cx.listener(|s, _, w, cx| s.go(Page::Connection, w, cx))),
                 )
                 .child(
                     primary(
                         "save",
                         if self.hosts.testing {
-                            "验证中…"
+                            msg::checking()
                         } else {
-                            "验证并连接"
+                            msg::verify_connect()
                         },
                     )
                     .on_click(cx.listener(|s, _, w, cx| s.submit(w, cx))),
@@ -468,28 +472,28 @@ impl Dashboard {
                         .min_w_0()
                         .gap(px(3.))
                         .child(heading(if demo {
-                            "连接你的 NAS"
+                            msg::connect_nas()
                         } else {
-                            "切换设备"
+                            msg::switch_device()
                         }))
                         .child(
                             text(
                                 if demo {
-                                    "当前数据由本机模拟。添加设备后，即可查看真实指标。"
+                                    msg::simulated()
                                 } else {
-                                    "令牌仅在本次会话使用。退出应用后会断开连接。"
+                                    msg::session_token()
                                 },
                                 13.,
                                 TEXT,
                             )
-                            .truncate(),
+                            .whitespace_normal(),
                         ),
                 )
                 .when(!demo, |s| {
                     s.child(
                         button("demo")
-                            .control("回到演示")
-                            .child(text("回到演示", 13., TEXT))
+                            .control(msg::back_demo())
+                            .child(text(msg::back_demo(), 13., TEXT))
                             .on_click(cx.listener(|s, _, w, cx| {
                                 s.focus.focus(w, cx);
                                 s.activate_device(None, cx)
@@ -497,7 +501,7 @@ impl Dashboard {
                     )
                 })
                 .child(
-                    primary("add", "添加设备")
+                    primary("add", msg::add_device())
                         .on_click(cx.listener(|s, _, w, cx| s.start_editor(None, w, cx))),
                 ),
         );
@@ -510,14 +514,14 @@ impl Dashboard {
             top = top.child(text(msg.clone(), 13., RED));
         }
         if self.hosts.testing {
-            top = top.child(text("正在检查实时接口…", 13., BLUE));
+            top = top.child(text(msg::checking_live(), 13., BLUE));
         }
         for (i, p) in self.hosts.profiles.iter().enumerate() {
             let active = self.active.as_ref().is_some_and(|r| r.profile.url == p.url);
             let remove = if self.hosts.confirm == Some(i) {
-                "确认移除"
+                msg::confirm_remove()
             } else {
-                "移除"
+                msg::remove()
             };
             top = top.child(line()).child(
                 row()
@@ -529,19 +533,19 @@ impl Dashboard {
                             .child(bold(p.name.clone(), 14., INK).truncate())
                             .child(text(p.url.clone(), 12., MUTED).truncate()),
                     )
-                    .when(active, |s| s.child(pill("当前设备", GREEN)))
+                    .when(active, |s| s.child(pill(msg::current_device(), GREEN)))
                     .when(!active, |s| {
                         s.child(
                             button(("connect", i))
-                                .control("连接")
-                                .child(bold("连接", 13., BLUE))
+                                .control(msg::connect())
+                                .child(bold(msg::connect(), 13., BLUE))
                                 .on_click(cx.listener(move |s, _, w, cx| s.choose(i, w, cx))),
                         )
                     })
                     .child(
                         button(("edit", i))
-                            .control("编辑")
-                            .child(text("编辑", 13., TEXT))
+                            .control(msg::edit_device())
+                            .child(text(msg::edit_device(), 13., TEXT))
                             .on_click(
                                 cx.listener(move |s, _, w, cx| s.start_editor(Some(i), w, cx)),
                             ),
@@ -556,20 +560,14 @@ impl Dashboard {
         }
         page = page.child(top);
         if demo {
-            let mut steps = panel().p(px(22.)).gap(px(17.)).child(heading("首次连接"));
+            let mut steps = panel()
+                .p(px(22.))
+                .gap(px(17.))
+                .child(heading(msg::initial_setup()));
             for (i, (title, hint)) in [
-                (
-                    "在主机上启动 RBay Agent",
-                    "设置 RBAY_TOKEN 后启动采集端。默认只监听 127.0.0.1:8791。",
-                ),
-                (
-                    "建立安全连接",
-                    "在 Mac 上建立 SSH 本地端口转发，也可以使用自己配置的 HTTPS 反向代理。",
-                ),
-                (
-                    "添加设备",
-                    "填入接口地址与令牌。先验证实时数据，成功后再切换。",
-                ),
+                (msg::start_agent(), msg::start_agent_hint()),
+                (msg::secure_link(), msg::secure_link_hint()),
+                (msg::add_device(), msg::connect_hint()),
             ]
             .iter()
             .enumerate()
@@ -587,9 +585,11 @@ impl Dashboard {
                         )
                         .child(
                             col()
+                                .flex_1()
+                                .min_w_0()
                                 .gap(px(3.))
                                 .child(bold(*title, 14., INK))
-                                .child(text(*hint, 13., TEXT)),
+                                .child(text(*hint, 13., TEXT).whitespace_normal()),
                         ),
                 );
             }
@@ -597,5 +597,24 @@ impl Dashboard {
         } else {
             page.child(self.health(cx))
         }
+    }
+}
+
+impl Household {
+    pub(super) fn relocalize(&mut self) {
+        if self.load_error.is_some() {
+            self.load_error = Some(msg::invalid_profiles().into());
+        }
+        self.message = None;
+    }
+}
+impl Editor {
+    pub(super) fn relocalize(&self) {
+        self.name
+            .field
+            .setPlaceholderString(Some(&NSString::from_str(msg::name_placeholder())));
+        self.token
+            .field
+            .setPlaceholderString(Some(&NSString::from_str(msg::token_placeholder())));
     }
 }

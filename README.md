@@ -4,9 +4,9 @@
 
 # RBay
 
-用 Rust 写的 NAS 仪表盘。**R** 代表 Rust，**Bay** 是硬盘位。
+[English](docs/README.en.md) · **简体中文** · [繁體中文](docs/README.zh-Hant.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Français](docs/README.fr.md) · [Italiano](docs/README.it.md) · [Nederlands](docs/README.nl.md) · [Polski](docs/README.pl.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Русский](docs/README.ru.md)
 
-RBay 由两个独立程序组成：Mac 客户端使用 GPUI 绘制界面，采集端使用 Axum 提供只读数据。无需云端账号。可以不安装采集端，先用离线演示浏览功能。
+RBay 让你在 Mac 上查看 NAS 的 CPU、内存、磁盘、网络和 Docker 容器状态。客户端使用 Rust 和 GPUI，独立的只读采集端运行在 Linux 或 macOS 上。无需云端账号，打开应用即可体验离线演示。
 
 ## 三种启动方式
 
@@ -63,6 +63,10 @@ open dist/RBay.app
 | ⌘7 | 设备与连接 | 添加、切换、编辑、移除或重连主机；可随时返回演示模式 |
 
 ⌘R 手动刷新，⇧⌘P 暂停或继续，⌘W 退出。传感器缺失显示“—”。历史和流量存在采集端内存中，重启后重新积累。实时速率约每 2 秒刷新，存储容量可能延迟一分钟。不同卷可能共用一块盘，不要把显示值直接相加。
+
+## 界面语言
+
+默认跟随 macOS 的首选语言。点击侧栏底部的地球图标、按 **⌘,** 或打开菜单栏的「语言」菜单，随时切换语言。选择会立即生效并保存在本机。可选择「跟随系统」恢复自动选择。用 `--lang ja` 或 `--lang zh-Hant` 等参数启动，只对本次运行生效。
 
 ## 数据与连接
 

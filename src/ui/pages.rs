@@ -23,7 +23,7 @@ fn empty(s: impl Into<SharedString>) -> Div {
         .h(px(96.))
         .w_full()
         .justify_center()
-        .child(text(s, 14., MUTED))
+        .child(text(s, 14., MUTED).whitespace_normal().text_center())
 }
 
 impl Dashboard {
@@ -58,8 +58,8 @@ impl Dashboard {
             ))
             .child(art(
                 include_bytes!("../../assets/device.svg"),
-                if compact { 120. } else { 158. },
-                if compact { 87. } else { 115. },
+                if compact { 92. } else { 144. },
+                if compact { 67. } else { 104. },
             ))
             .child(
                 col()
@@ -84,14 +84,13 @@ impl Dashboard {
                     .child(
                         text(
                             pair(info.map(|i| {
-                                format!(
-                                    "{}   ·   {} 逻辑核",
+                                msg::host_summary(
                                     if self.active.is_none() {
-                                        "虚拟主机"
+                                        msg::virtual_host()
                                     } else {
                                         &i.host
                                     },
-                                    i.cores
+                                    i.cores,
                                 )
                             })),
                             13.,
@@ -104,22 +103,22 @@ impl Dashboard {
             .child(gap());
         let sep = || div().w(px(1.)).h(px(38.)).bg(rgb(0xd5e1f5));
         out = out
-            .child(fact("运行时间", pair(info.map(|i| uptime(i.uptime)))))
+            .child(fact(msg::uptime(), pair(info.map(|i| uptime(i.uptime)))))
             .child(sep())
             .child(fact(
-                "1 分钟负载",
+                msg::load_minute(),
                 pair(info.map(|i| format!("{:.2}", i.load[0]))),
             ))
             .child(sep())
             .child(
                 row()
                     .id("docker-summary")
-                    .control("查看 Docker 容器")
+                    .control(msg::show_containers())
                     .cursor_pointer()
                     .gap(px(6.))
                     .rounded(px(8.))
                     .hover(|s| s.bg(rgb(0xffe8d0)))
-                    .child(fact("运行容器", pair(count)))
+                    .child(fact(msg::running_total(), pair(count)))
                     .child(icon("chevron", 15., MUTED))
                     .on_click(
                         cx.listener(|this, _, window, cx| this.go(Page::Containers, window, cx)),
@@ -140,7 +139,7 @@ impl Dashboard {
             let chart = Plot::new(data.clone(), vec![metric], 300, true);
             let card = panel()
                 .id(metric.label())
-                .control(format!("{} {}，性能详情", metric.label(), value))
+                .control(msg::metric_details(metric.label(), &value))
                 .h(px(151.))
                 .flex_1()
                 .min_w_0()
@@ -155,7 +154,7 @@ impl Dashboard {
                         .px(px(15.))
                         .gap(px(8.))
                         .child(tile(metric.icon(), color, 28.))
-                        .child(bold(metric.label(), 13., TEXT)),
+                        .child(bold(metric.label(), 13., TEXT).truncate().min_w_0()),
                 )
                 .child(
                     row()
@@ -183,9 +182,9 @@ impl Dashboard {
             .filter(|s| (model::now() - s.checked).abs() <= 120.)
             .and_then(|s| s.disk(pool));
         let (name, base) = if pool {
-            ("存储池", BLUE)
+            (msg::storage_pool(), BLUE)
         } else {
-            ("系统卷", PURPLE)
+            (msg::system_volume(), PURPLE)
         };
         let mut title = row()
             .gap(px(8.))
@@ -204,20 +203,24 @@ impl Dashboard {
             title = title.child(bold(format!("{:.1}%", disk.pct), 14., color));
             content = content.child(title).child(bar(disk.pct, color)).child(
                 row()
-                    .child(text(format!("已用 {}", bytes(disk.used)), 12., TEXT))
+                    .child(text(msg::used(bytes(disk.used)), 12., TEXT))
                     .child(gap())
-                    .child(text(format!("共 {}", bytes(disk.total)), 12., MUTED)),
+                    .child(text(msg::total(bytes(disk.total)), 12., MUTED)),
             );
             if full {
-                let label = if pool { "未分配" } else { "可用" };
+                let label = if pool {
+                    msg::unallocated()
+                } else {
+                    msg::available()
+                };
                 content = content.child(line()).child(fact(label, bytes(disk.free)));
             }
         } else {
             let reason =
                 if self.store.storage.is_none() && self.store.problem(Feed::Storage).is_none() {
-                    "正在读取…"
+                    msg::reading()
                 } else {
-                    "暂无有效容量数据"
+                    msg::no_capacity()
                 };
             content = content.child(title).child(text(reason, 13., MUTED));
         }
@@ -228,7 +231,7 @@ impl Dashboard {
         let lower = (height - 404.).max(290.);
         let capacity = panel()
             .id("capacity")
-            .control("存储容量详情")
+            .control(msg::capacity_details())
             .h_full()
             .w(px((width * 0.285).clamp(282., 390.)))
             .p(px(20.))
@@ -238,7 +241,7 @@ impl Dashboard {
             .child(
                 row()
                     .h(px(31.))
-                    .child(heading("存储空间"))
+                    .child(heading(msg::storage()))
                     .child(gap())
                     .child(icon("chevron", 16., MUTED)),
             )
@@ -248,7 +251,7 @@ impl Dashboard {
                     col()
                         .gap(px(8.))
                         .child(fact(
-                            "系统卷可用空间",
+                            msg::system_available(),
                             self.store
                                 .storage
                                 .as_ref()
@@ -257,7 +260,7 @@ impl Dashboard {
                                 .map(|r| bytes(r.available))
                                 .unwrap_or_else(|| "—".into()),
                         ))
-                        .child(text("各卷容量单独统计", 12., MUTED)),
+                        .child(text(msg::separate_volumes(), 12., MUTED)),
                 )
             })
             .child(line())
@@ -266,7 +269,7 @@ impl Dashboard {
                 row()
                     .gap(px(5.))
                     .child(icon("temp", 15., MUTED))
-                    .child(text("固态硬盘温度", 12.5, MUTED))
+                    .child(text(msg::ssd_temp(), 12.5, MUTED))
                     .child(gap())
                     .child(bold(
                         self.store
@@ -309,16 +312,16 @@ impl Dashboard {
                 row()
                     .gap(px(14.))
                     .child(stat(
-                        "内存已用 / 总量",
+                        msg::memory_summary(),
                         format!("{} / {}", bytes(s.mem), bytes(s.mem_total)),
                     ))
                     .child(if s.arc > 0 {
-                        stat("ZFS ARC", bytes(s.arc))
+                        stat(msg::arc(), bytes(s.arc))
                     } else {
-                        stat("逻辑核心数", l.info.cores.to_string())
+                        stat(msg::logical_cores(), l.info.cores.to_string())
                     })
                     .child(stat(
-                        "1 / 5 / 15 分钟负载",
+                        msg::load_average(),
                         format!(
                             "{:.2}  ·  {:.2}  ·  {:.2}",
                             l.info.load[0], l.info.load[1], l.info.load[2]
@@ -326,11 +329,10 @@ impl Dashboard {
                     )),
             );
             let mut cores = panel().p(px(20.)).gap(px(15.)).child(
-                row().child(heading("各核心负载")).child(gap()).child(text(
-                    l.info.kernel.clone(),
-                    13.,
-                    MUTED,
-                )),
+                row()
+                    .child(heading(msg::core_load()))
+                    .child(gap())
+                    .child(text(l.info.kernel.clone(), 13., MUTED)),
             );
             for (i, group) in s.cores.chunks(6).enumerate() {
                 let mut line = row().gap(px(18.));
@@ -382,20 +384,20 @@ impl Dashboard {
                 row()
                     .h(px(60.))
                     .child(heading(if self.has_pool() {
-                        "数据集 · 已用空间"
+                        msg::dataset_space()
                     } else {
-                        "挂载卷 · 已用空间"
+                        msg::mount_space()
                     }))
                     .child(gap())
                     .child(text(
-                        format!("{} 采样", clock(storage.checked, "%H:%M:%S")),
+                        msg::sampled(clock(storage.checked, "%H:%M:%S")),
                         12.,
                         MUTED,
                     )),
             );
             let largest = storage.items.first().map_or(1, |v| v.bytes.max(1));
             if storage.items.is_empty() {
-                list = list.child(empty("主机未返回其他存储条目。"));
+                list = list.child(empty(msg::no_storage_entries()));
             }
             for (index, item) in storage.items.iter().enumerate() {
                 let color = [BLUE, TEAL, PURPLE, 0x4989bd, 0xb36391, ORANGE][index % 6];
@@ -418,16 +420,16 @@ impl Dashboard {
         page.child(
             row()
                 .gap(px(8.))
-                .child(text(
-                    "各条按已用量对比，不代表占用率。共享存储的卷请勿相加。",
-                    12.,
-                    MUTED,
-                ))
-                .child(gap())
+                .child(
+                    text(msg::disk_note(), 12., MUTED)
+                        .flex_1()
+                        .min_w_0()
+                        .whitespace_normal(),
+                )
                 .child(
                     button("shares")
-                        .control("共享文件")
-                        .child(bold("共享文件", 13., BLUE))
+                        .control(msg::shares())
+                        .child(bold(msg::shares(), 13., BLUE))
                         .child(icon("chevron", 12., BLUE))
                         .on_click(
                             cx.listener(|this, _, window, cx| this.go(Page::Files, window, cx)),
@@ -442,7 +444,7 @@ impl Dashboard {
                 .child(self.chart(Metric::Rx, 156., cx)),
         );
         let Some(t) = &self.store.traffic else {
-            return page.child(panel().child(empty("暂无流量记录")));
+            return page.child(panel().child(empty(msg::no_traffic())));
         };
         let mut ranges = tabs();
         for p in [Period::Hour, Period::Day, Period::Month] {
@@ -462,15 +464,15 @@ impl Dashboard {
                 "{} — {}  ·  {}",
                 a.label,
                 b.label,
-                if split { "主机时间" } else { "UTC" }
+                if split { msg::host_time() } else { "UTC" }
             ),
-            _ => "暂无记录".to_string(),
+            _ => msg::no_records().to_string(),
         };
         let mut history = panel().px(px(20.)).py(px(16.)).gap(px(12.)).child(
             row()
                 .gap(px(14.))
-                .child(heading("流量统计"))
-                .child(text(range, 12., MUTED))
+                .child(heading(msg::feed_traffic()))
+                .child(text(range, 12., MUTED).min_w_0().truncate())
                 .child(gap())
                 .child(ranges),
         );
@@ -486,31 +488,31 @@ impl Dashboard {
                     .justify_between()
                     .child(fact(
                         if split {
-                            "互联网下载"
+                            msg::internet_down()
                         } else {
-                            "累计接收"
+                            msg::received_total()
                         },
                         sum(|r| r.rx),
                     ))
                     .child(fact(
                         if split {
-                            "互联网上传"
+                            msg::internet_up()
                         } else {
-                            "累计发送"
+                            msg::sent_total()
                         },
                         sum(|r| r.tx),
                     ))
                     .when(split, |d| {
-                        d.child(fact("局域网接收", sum(|r| r.lan_rx)))
-                            .child(fact("局域网发送", sum(|r| r.lan_tx)))
+                        d.child(fact(msg::lan_rx(), sum(|r| r.lan_rx)))
+                            .child(fact(msg::lan_tx(), sum(|r| r.lan_tx)))
                     })
                     .when(!split, |d| {
-                        d.child(fact("统计时段数", rows.len().to_string()))
+                        d.child(fact(msg::period_count(), rows.len().to_string()))
                     }),
             );
         }
         let mut view = tabs();
-        for (usage, name) in [(false, "时段明细"), (true, "服务用量")] {
+        for (usage, name) in [(false, msg::periods()), (true, msg::by_service())] {
             if usage && t.services.values().all(Vec::is_empty) {
                 continue;
             }
@@ -522,40 +524,38 @@ impl Dashboard {
             ));
         }
         history = history.child(row().child(view).child(gap()).child(text(
-            format!("自 {} 起记录", t.since.as_deref().unwrap_or("—")),
+            msg::since(t.since.as_deref().unwrap_or("—")),
             12.,
             MUTED,
         )));
         let cell = |v: String| bold(v, 13., TEXT).flex_1().text_right();
         if self.traffic_services && !t.services.values().all(Vec::is_empty) {
-            history = history.child(text(
-                "服务统计范围可能重叠，不能相加作为互联网总量。",
-                12.,
-                MUTED,
-            ));
+            history = history.child(text(msg::usage_note(), 12., MUTED).whitespace_normal());
             let services = t
                 .services
                 .get(self.period.key())
                 .map_or(&[][..], Vec::as_slice);
             if services.is_empty() {
-                history = history.child(empty("暂无服务统计"));
+                history = history.child(empty(msg::no_usage()));
             }
             for s in services {
                 history = history.child(line()).child(
                     row()
                         .child(bold(s.name.clone(), 13., INK).flex_1().truncate())
-                        .child(cell(format!("接收  {}", bytes(s.rx))))
-                        .child(cell(format!("发送  {}", bytes(s.tx)))),
+                        .child(cell(msg::received_value(bytes(s.rx))))
+                        .child(cell(msg::sent_value(bytes(s.tx)))),
                 );
             }
         } else {
             history = history.child(
-                row().child(text("时间", 12., MUTED).w(px(145.))).children(
-                    ["接收", "发送", "局域网接收", "局域网发送"]
-                        .into_iter()
-                        .take(if split { 4 } else { 2 })
-                        .map(|s| text(s, 12., MUTED).flex_1().text_right()),
-                ),
+                row()
+                    .child(text(msg::time(), 12., MUTED).w(px(145.)))
+                    .children(
+                        [msg::received(), msg::sent(), msg::lan_rx(), msg::lan_tx()]
+                            .into_iter()
+                            .take(if split { 4 } else { 2 })
+                            .map(|s| text(s, 12., MUTED).flex_1().text_right()),
+                    ),
             );
             for r in rows.iter().rev() {
                 history = history.child(line()).child(
@@ -576,7 +576,7 @@ impl Dashboard {
 
     pub(super) fn containers(&self, cx: &Context<Self>) -> Div {
         let Some(l) = &self.store.live else {
-            return panel().child(empty("等待 Docker 数据…"));
+            return panel().child(empty(msg::waiting_docker()));
         };
         let list = &l.info.containers;
         let total = list.len();
@@ -587,9 +587,9 @@ impl Dashboard {
             .count();
         let mut filter = tabs();
         for (i, name) in [
-            format!("全部  {total}"),
-            format!("运行中  {running}"),
-            format!("需关注  {issues}"),
+            msg::all_count(total),
+            msg::running_count(running),
+            msg::attention_count(issues),
         ]
         .into_iter()
         .enumerate()
@@ -602,22 +602,20 @@ impl Dashboard {
                 }),
             ));
         }
-        let mut section = panel()
-            .p(px(18.))
-            .child(
-                row()
-                    .child(filter)
-                    .child(gap())
-                    .child(text("点击容器以查看详情", 12., MUTED)),
-            );
+        let mut section = panel().p(px(18.)).child(
+            row()
+                .child(filter)
+                .child(gap())
+                .child(text(msg::container_hint(), 12., MUTED).min_w_0().truncate()),
+        );
         section = section.child(
             row()
                 .h(px(43.))
                 .px(px(10.))
                 .mt(px(8.))
-                .child(text("容器名称", 12., MUTED).w(px(235.)))
-                .child(text("镜像", 12., MUTED).flex_1())
-                .child(text("状态", 12., MUTED).w(px(110.))),
+                .child(text(msg::container_name(), 12., MUTED).w(px(235.)))
+                .child(text(msg::image(), 12., MUTED).flex_1())
+                .child(text(msg::state(), 12., MUTED).w(px(135.))),
         );
         let mut shown = 0;
         for c in list {
@@ -629,16 +627,28 @@ impl Dashboard {
             let name = c.name.clone();
             let expanded = self.expanded.as_ref() == Some(&name);
             let (status, color) = if !c.running() {
-                (c.state.clone(), RED)
+                (
+                    match c.state.as_str() {
+                        "exited" | "stopped" => msg::docker_stopped(),
+                        "paused" => msg::docker_paused(),
+                        "created" => msg::docker_created(),
+                        "restarting" => msg::docker_restarting(),
+                        "removing" => msg::docker_removing(),
+                        "dead" => msg::docker_dead(),
+                        other => other,
+                    }
+                    .to_owned(),
+                    RED,
+                )
             } else if c.unhealthy() {
-                ("需关注".into(), ORANGE)
+                (msg::attention().into(), ORANGE)
             } else {
-                ("运行中".into(), GREEN)
+                (msg::running().into(), GREEN)
             };
             section = section.child(line()).child(
                 row()
                     .id(format!("docker-{name}"))
-                    .control(format!("{name}，{status}，{}", c.image))
+                    .control(format!("{name} · {status} · {}", c.image))
                     .h(px(49.))
                     .px(px(10.))
                     .rounded(px(8.))
@@ -663,7 +673,7 @@ impl Dashboard {
                     )
                     .child(
                         row()
-                            .w(px(110.))
+                            .w(px(135.))
                             .flex_none()
                             .justify_between()
                             .child(pill(status, color))
@@ -689,7 +699,7 @@ impl Dashboard {
                                 .child(gap())
                                 .child(
                                     button("copy-image")
-                                        .control("复制镜像名")
+                                        .control(msg::copy_image())
                                         .child(icon(
                                             if copied { "check" } else { "copy" },
                                             14.,
@@ -697,9 +707,9 @@ impl Dashboard {
                                         ))
                                         .child(text(
                                             if copied {
-                                                "已复制"
+                                                msg::copied()
                                             } else {
-                                                "复制镜像名"
+                                                msg::copy_image()
                                             },
                                             13.,
                                             BLUE,
@@ -719,9 +729,9 @@ impl Dashboard {
         }
         if shown == 0 {
             section = section.child(empty(if total == 0 {
-                "暂无容器数据。采集端默认不读取 Docker。"
+                msg::no_containers()
             } else {
-                "没有符合此条件的容器"
+                msg::no_matches()
             }));
         }
         section
@@ -735,7 +745,7 @@ impl Dashboard {
                 .mb(px(10.))
                 .child(tile("wifi", color, 38.))
                 .child(
-                    col().child(heading("接口状态")).child(
+                    col().child(heading(msg::endpoint_status())).child(
                         text(
                             self.active
                                 .as_ref()
@@ -752,8 +762,8 @@ impl Dashboard {
                 .child(gap())
                 .child(
                     button("retry")
-                        .control("重新连接")
-                        .child(bold("重新连接", 13., BLUE))
+                        .control(msg::reconnect())
+                        .child(bold(msg::reconnect(), 13., BLUE))
                         .on_click(cx.listener(|s, _, _, cx| {
                             s.paused = false;
                             s.poll(true, cx)
@@ -765,9 +775,9 @@ impl Dashboard {
             let warn = self.store.problem(feed);
             let interval = feed.interval();
             let label = if interval < 60 {
-                format!("{interval} 秒")
+                msg::seconds(interval)
             } else {
-                format!("{} 分钟", interval / 60)
+                msg::minutes(interval / 60)
             };
             panel = panel.child(line()).child(
                 row()
@@ -779,17 +789,17 @@ impl Dashboard {
                             .child(bold(feed.label(), 14., INK))
                             .child(text(feed.path(), 12., MUTED)),
                     )
-                    .child(text(format!("每 {label}"), 12., MUTED).w(px(90.)))
+                    .child(text(msg::every(label), 12., MUTED).w(px(125.)).truncate())
                     .child(
                         text(
                             state
                                 .updated
-                                .map(|t| format!("{} 成功", clock(t, "%H:%M:%S")))
-                                .unwrap_or_else(|| "尚未同步".into()),
+                                .map(|t| msg::succeeded(clock(t, "%H:%M:%S")))
+                                .unwrap_or_else(|| msg::never_synced().into()),
                             12.5,
                             TEXT,
                         )
-                        .w(px(110.)),
+                        .w(px(135.)),
                     )
                     .child(
                         text(
@@ -805,11 +815,11 @@ impl Dashboard {
                     )
                     .child(pill(
                         if warn.is_some() {
-                            "异常"
+                            msg::problem()
                         } else if state.updated.is_some() {
-                            "正常"
+                            msg::healthy()
                         } else {
-                            "等待"
+                            msg::waiting()
                         },
                         if warn.is_some() { RED } else { GREEN },
                     )),
@@ -818,19 +828,17 @@ impl Dashboard {
                 panel = panel.child(text(s.to_owned(), 13., RED));
             }
         }
-        body().child(panel).child(text(
-            "采集端仅在主机本地监听。远程使用时请检查 SSH 隧道或 HTTPS 代理。",
-            13.,
-            TEXT,
-        ))
+        body()
+            .child(panel)
+            .child(text(msg::agent_local(), 13., TEXT).whitespace_normal())
     }
 }
 
 impl Dashboard {
     fn jump_to_devices(&self, cx: &Context<Self>) -> Stateful<Div> {
         button("manage-devices")
-            .control("管理设备")
-            .child(bold("管理设备", 13., BLUE))
+            .control(msg::manage_devices())
+            .child(bold(msg::manage_devices(), 13., BLUE))
             .child(icon("chevron", 14., BLUE))
             .on_click(cx.listener(|s, _, w, cx| s.go(Page::Connection, w, cx)))
     }
@@ -844,7 +852,7 @@ impl Dashboard {
         let mut view = panel().px(px(20.)).pb(px(14.)).child(
             row()
                 .h(px(65.))
-                .child(heading("SMB 共享目录"))
+                .child(heading(msg::smb_directory()))
                 .child(gap())
                 .child(self.jump_to_devices(cx)),
         );
@@ -856,15 +864,11 @@ impl Dashboard {
                     .py(px(54.))
                     .child(tile("folder", BLUE, 54.))
                     .child(heading(if self.active.is_none() {
-                        "在访达中访问文件"
+                        msg::finder_files()
                     } else {
-                        "尚未添加共享目录"
+                        msg::no_shares()
                     }))
-                    .child(text(
-                        "在设备设置中填入 SMB 共享路径。点击已添加的目录后，由访达负责连接与登录。",
-                        13.,
-                        TEXT,
-                    )),
+                    .child(text(msg::finder_hint(), 13., TEXT).whitespace_normal()),
             );
         }
         for (i, url) in shares.iter().enumerate() {
@@ -875,7 +879,7 @@ impl Dashboard {
                 .unwrap_or("SMB");
             view = view.child(line()).child(
                 link(("share", i), url.to_string())
-                    .control(format!("在访达中打开 {name}"))
+                    .control(msg::open_share(name))
                     .h(px(68.))
                     .px(px(12.))
                     .gap(px(12.))
@@ -888,7 +892,7 @@ impl Dashboard {
                             .child(bold(name.to_string(), 14., INK).truncate())
                             .child(text(url.clone(), 12., MUTED).truncate()),
                     )
-                    .child(bold("在访达中打开", 13., BLUE))
+                    .child(bold(msg::open_finder(), 13., BLUE))
                     .child(icon("external", 15., BLUE)),
             )
         }
@@ -911,25 +915,30 @@ impl Dashboard {
                     .ok()
                     .and_then(|u| u.host_str().map(str::to_owned))
                     .unwrap_or_default();
-                items.push((host, "自定义链接".into(), href.clone()));
+                items.push((host, msg::custom_link().into(), href.clone()));
             }
         }
         let mut page = body().child(
             row()
-                .child(text(
-                    if self.active.is_none() {
-                        "演示目录不含外部链接。连接设备后可添加自己的服务。"
-                    } else {
-                        "仅展示设备同源的 HTTPS 服务与你自己添加的链接。"
-                    },
-                    13.,
-                    TEXT,
-                ))
-                .child(gap())
+                .child(
+                    text(
+                        if self.active.is_none() {
+                            msg::demo_services()
+                        } else {
+                            msg::services_hint()
+                        },
+                        13.,
+                        TEXT,
+                    )
+                    .flex_1()
+                    .min_w_0()
+                    .mr(px(14.))
+                    .whitespace_normal(),
+                )
                 .child(self.jump_to_devices(cx)),
         );
         if items.is_empty() {
-            return page.child(panel().child(empty("暂无服务。在设备设置中添加 HTTPS 快捷链接。")));
+            return page.child(panel().child(empty(msg::no_services())));
         }
         let kinds = [
             ("photo", PURPLE),

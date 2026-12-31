@@ -8,5 +8,6 @@ check() (
     cargo clippy --all-targets --locked -- -D warnings
     cargo test --locked
 )
+python3 scripts/check-languages.py
 check agent
 if [[ $(uname -s) == Darwin ]]; then check .; fi

@@ -1,6 +1,8 @@
+use crate::i18n::msg;
 mod config;
 mod demo;
 mod feed;
+mod i18n;
 mod model;
 mod ui;
 
@@ -17,6 +19,7 @@ actions!(
         Minimize,
         Refresh,
         Pause,
+        Languages,
         Overview,
         Storage,
         Network,
@@ -34,6 +37,10 @@ actions!(
     ]
 );
 
+#[derive(Clone, Debug, PartialEq, gpui::Action)]
+#[action(namespace = rbay, no_json)]
+pub struct SelectLanguage(pub Option<usize>);
+
 fn menus(cx: &mut App) {
     cx.on_action(|_: &Quit, cx| cx.quit());
     cx.on_action(|_: &Hide, cx| cx.hide());
@@ -44,6 +51,7 @@ fn menus(cx: &mut App) {
         KeyBinding::new("cmd-a", SelectAll, None),
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
+        KeyBinding::new("cmd-,", Languages, None),
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-w", Close, None),
         KeyBinding::new("cmd-h", Hide, None),
@@ -59,34 +67,54 @@ fn menus(cx: &mut App) {
         KeyBinding::new("cmd-7", Connection, None),
         KeyBinding::new("ctrl-cmd-f", FullScreen, None),
     ]);
+    refresh_menus(cx);
+}
+
+fn refresh_menus(cx: &mut App) {
+    let current = i18n::choice();
+    let mut choices = vec![
+        MenuItem::action(msg::system_language(), SelectLanguage(None)).checked(current.is_none()),
+        MenuItem::separator(),
+    ];
+    choices.extend(
+        i18n::LANGUAGES
+            .iter()
+            .enumerate()
+            .map(|(index, &(_, name))| {
+                MenuItem::action(name, SelectLanguage(Some(index))).checked(current == Some(index))
+            }),
+    );
     cx.set_menus([
         Menu::new("RBay").items([
-            MenuItem::action("隐藏 RBay", Hide),
+            MenuItem::action(format!("{}…", msg::language()), Languages),
             MenuItem::separator(),
-            MenuItem::action("退出 RBay", Quit),
-        ]),
-        Menu::new("编辑").items([
-            MenuItem::os_action("剪切", Cut, OsAction::Cut),
-            MenuItem::os_action("拷贝", Copy, OsAction::Copy),
-            MenuItem::os_action("粘贴", Paste, OsAction::Paste),
-            MenuItem::os_action("全选", SelectAll, OsAction::SelectAll),
-        ]),
-        Menu::new("显示").items([
-            MenuItem::action("刷新全部", Refresh),
-            MenuItem::action("暂停或继续自动刷新", Pause),
+            MenuItem::action(msg::hide(), Hide),
             MenuItem::separator(),
-            MenuItem::action("系统概览", Overview),
-            MenuItem::action("存储空间", Storage),
-            MenuItem::action("网络流量", Network),
-            MenuItem::action("Docker 容器", Containers),
-            MenuItem::action("共享文件", Files),
-            MenuItem::action("服务中心", Services),
-            MenuItem::action("设备与连接", Connection),
+            MenuItem::action(msg::quit(), Quit),
         ]),
-        Menu::new("窗口").items([
-            MenuItem::action("最小化", Minimize),
-            MenuItem::action("切换全屏", FullScreen),
-            MenuItem::action("关闭窗口", Close),
+        Menu::new(msg::edit()).items([
+            MenuItem::os_action(msg::cut(), Cut, OsAction::Cut),
+            MenuItem::os_action(msg::copy(), Copy, OsAction::Copy),
+            MenuItem::os_action(msg::paste(), Paste, OsAction::Paste),
+            MenuItem::os_action(msg::select_all(), SelectAll, OsAction::SelectAll),
+        ]),
+        Menu::new(msg::view()).items([
+            MenuItem::action(msg::refresh_all(), Refresh),
+            MenuItem::action(msg::toggle_refresh(), Pause),
+            MenuItem::separator(),
+            MenuItem::action(msg::overview(), Overview),
+            MenuItem::action(msg::storage(), Storage),
+            MenuItem::action(msg::network(), Network),
+            MenuItem::action(msg::containers(), Containers),
+            MenuItem::action(msg::shares(), Files),
+            MenuItem::action(msg::services(), Services),
+            MenuItem::action(msg::devices(), Connection),
+        ]),
+        Menu::new(msg::language()).items(choices),
+        Menu::new(msg::window()).items([
+            MenuItem::action(msg::minimize(), Minimize),
+            MenuItem::action(msg::fullscreen(), FullScreen),
+            MenuItem::action(msg::close(), Close),
         ]),
     ]);
 }
@@ -94,20 +122,25 @@ fn menus(cx: &mut App) {
 fn options(args: impl Iterator<Item = String>) -> Result<(bool, Option<config::Remote>), String> {
     let (mut probe, mut portal, mut address) = (false, false, None);
     let mut iter = args;
+    let mut explicit_language = false;
     while let Some(arg) = iter.next() {
         match arg.as_str() {
+            "--lang" if !explicit_language => {
+                i18n::override_language(&iter.next().ok_or_else(msg::cli_usage)?)?;
+                explicit_language = true;
+            }
             "--probe" => probe = true,
             "--portal" => portal = true,
             "--url" if address.is_none() => {
-                address = Some(iter.next().ok_or("--url 需指定设备地址。")?)
+                address = Some(iter.next().ok_or(msg::cli_missing_url())?)
             }
             arg if arg.starts_with("-psn_") => {}
-            _ => return Err("用法：rbay [--probe] [--url URL [--portal]]".into()),
+            _ => return Err(msg::cli_usage().into()),
         }
     }
     let Some(address) = address else {
         if portal {
-            return Err("--portal 需与 --url 同时使用。".into());
+            return Err(msg::cli_portal_url().into());
         }
         return Ok((probe, None));
     };
@@ -115,12 +148,13 @@ fn options(args: impl Iterator<Item = String>) -> Result<(bool, Option<config::R
     let secret = if portal {
         String::new()
     } else {
-        std::env::var("RBAY_TOKEN").map_err(|_| "请设置 RBAY_TOKEN 后再连接采集端。")?
+        std::env::var("RBAY_TOKEN").map_err(|_| msg::cli_token())?
     };
     Ok((probe, Some(config::Remote::new(profile, &secret)?)))
 }
 
 fn main() -> ExitCode {
+    i18n::init();
     let (probe, remote) = match options(std::env::args().skip(1)) {
         Ok(v) => v,
         Err(e) => {
@@ -129,6 +163,7 @@ fn main() -> ExitCode {
         }
     };
     if probe {
+        println!("locale={} · {}", i18n::code(), msg::overview());
         return feed::probe(remote.as_ref());
     }
     gpui_platform::application().run(move |cx| {

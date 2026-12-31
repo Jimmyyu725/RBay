@@ -9,6 +9,17 @@ icons="target/RBay.iconset"
 mkdir -p "$bundle"/{MacOS,Resources} "$icons"
 cp assets/Info.plist "$bundle/"
 plutil -lint "$bundle/Info.plist"
+# macOS reads permission text from the app bundle, before GPUI starts.
+for file in locales/*.json; do
+    tag=$(basename "$file" .json)
+    [[ "$tag" != languages ]] || continue
+    localized="$bundle/Resources/$tag.lproj"
+    mkdir -p "$localized"
+    plutil -extract local_network raw "$file" >/dev/null
+    plutil -create xml1 "$localized/InfoPlist.strings"
+    plutil -insert NSLocalNetworkUsageDescription -string "$(plutil -extract local_network raw "$file")" "$localized/InfoPlist.strings"
+    plutil -lint "$localized/InfoPlist.strings" >/dev/null
+done
 sips -s format png assets/mark.svg --out target/mark.png >/dev/null
 for n in 16 32 128 256 512; do
     sips -z "$n" "$n" target/mark.png --out "$icons/icon_${n}x${n}.png" >/dev/null

@@ -1,4 +1,5 @@
 //! Standalone generated data for the first launch. No samples or network resources are bundled.
+use crate::i18n::msg;
 use crate::{
     feed::{Feed, Payload},
     model::*,
@@ -139,10 +140,10 @@ pub fn sample(feed: Feed) -> Payload {
             total: Some(8192 * GIB),
             used: Some(4700 * GIB),
             items: [
-                ("影音素材", 2480),
-                ("家庭相册", 1320),
-                ("文档", 520),
-                ("归档", 380),
+                (msg::demo_media(), 2480),
+                (msg::demo_family(), 1320),
+                (msg::demo_docs(), 520),
+                (msg::demo_archive(), 380),
             ]
             .into_iter()
             .map(|(name, n)| Dataset {
@@ -153,14 +154,21 @@ pub fn sample(feed: Feed) -> Payload {
         }),
         Feed::Traffic => Payload::Traffic(traffic(Utc::now())),
         Feed::Services => Payload::Services(
-            ["相册", "影库", "音乐", "笔记", "同步", "归档"]
-                .iter()
-                .map(|name| Service {
-                    name: (*name).to_owned(),
-                    href: String::new(),
-                    description: "演示 · 未连接".into(),
-                })
-                .collect(),
+            [
+                msg::demo_photos(),
+                msg::demo_movies(),
+                msg::demo_music(),
+                msg::demo_notes(),
+                msg::demo_sync(),
+                msg::demo_archive(),
+            ]
+            .iter()
+            .map(|name| Service {
+                name: (*name).to_owned(),
+                href: String::new(),
+                description: msg::demo_offline().into(),
+            })
+            .collect(),
         ),
     }
 }

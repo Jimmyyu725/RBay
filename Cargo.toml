@@ -1,6 +1,6 @@
 [package]
 name = "rbay"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 description = "Native NAS telemetry for macOS"
@@ -16,8 +16,11 @@ url = "2"
 chrono = {version = "0.4", default-features = false, features = ["clock"]}
 
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["NSString","NSGeometry"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSString","NSGeometry","NSLocale","NSArray"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSControl","NSView","NSTextField","NSSecureTextField","NSResponder","NSColor","NSFont"] }
+
+[build-dependencies]
+serde_json = "1"
 
 [profile.dev]
 debug = 0

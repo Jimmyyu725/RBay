@@ -1,3 +1,4 @@
+use crate::i18n::msg;
 use crate::model::*;
 use serde::de::DeserializeOwned;
 use std::time::{Duration, Instant};
@@ -32,11 +33,11 @@ impl Feed {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Self::Live => "实时指标",
-            Self::Storage => "存储容量",
-            Self::History => "性能历史",
-            Self::Traffic => "流量统计",
-            Self::Services => "服务目录",
+            Self::Live => msg::feed_live(),
+            Self::Storage => msg::feed_capacity(),
+            Self::History => msg::feed_history(),
+            Self::Traffic => msg::feed_traffic(),
+            Self::Services => msg::feed_services(),
         }
     }
     pub fn interval(self) -> u64 {
@@ -95,7 +96,7 @@ impl Store {
                     .as_ref()
                     .is_some_and(|l| (now() - l.sample.t).abs() > 15.) =>
             {
-                Some("实时采样已过期")
+                Some(msg::stale_live())
             }
             Feed::Storage
                 if self
@@ -103,7 +104,7 @@ impl Store {
                     .as_ref()
                     .is_some_and(|s| (now() - s.checked).abs() > 120.) =>
             {
-                Some("存储快照已过期")
+                Some(msg::stale_capacity())
             }
             _ => None,
         }
@@ -165,11 +166,11 @@ pub fn client() -> ureq::Agent {
 
 fn failure(e: ureq::Error) -> String {
     match e {
-        ureq::Error::StatusCode(401) => "令牌无效，请检查采集端的访问令牌。".into(),
-        ureq::Error::StatusCode(403) => "服务器拒绝访问，请检查网络和访问权限。".into(),
-        ureq::Error::StatusCode(code) => format!("服务器返回 HTTP {code}"),
-        ureq::Error::Timeout(_) => "请求超时，请检查网络".into(),
-        _ => "连接失败，请检查主机地址、隧道与网络".into(),
+        ureq::Error::StatusCode(401) => msg::invalid_token().into(),
+        ureq::Error::StatusCode(403) => msg::forbidden().into(),
+        ureq::Error::StatusCode(code) => msg::http_status(code),
+        ureq::Error::Timeout(_) => msg::timeout().into(),
+        _ => msg::unreachable().into(),
     }
 }
 
@@ -180,13 +181,13 @@ pub fn read(client: &ureq::Agent, feed: Feed, remote: &Remote) -> Result<Payload
         .header("Cache-Control", "no-cache");
     if let Some(token) = &remote.token {
         let mut h = ureq::http::HeaderValue::from_str(&format!("Bearer {token}"))
-            .map_err(|_| "令牌格式错误")?;
+            .map_err(|_| msg::token_format())?;
         h.set_sensitive(true);
         request = request.header("Authorization", h);
     }
     let mut response = request.call().map_err(failure)?;
     if !response.status().is_success() {
-        return Err("接口未直接返回数据，已停止跳转。".into());
+        return Err(msg::no_redirect().into());
     }
     let body = response
         .body_mut()
@@ -213,7 +214,7 @@ pub fn read(client: &ureq::Agent, feed: Feed, remote: &Remote) -> Result<Payload
 }
 
 fn parse<T: DeserializeOwned>(data: &[u8]) -> Result<T, String> {
-    serde_json::from_slice(data).map_err(|_| "数据格式异常".into())
+    serde_json::from_slice(data).map_err(|_| msg::malformed().into())
 }
 
 #[derive(serde::Deserialize)]
@@ -231,7 +232,7 @@ fn decode(feed: Feed, data: &[u8]) -> Result<Payload, String> {
                     .ok()
                     .is_some_and(|v| v.get("sample").is_some_and(|s| s.is_null()))
                 {
-                    "正在等待首次采样".to_owned()
+                    msg::waiting_first().to_owned()
                 } else {
                     e
                 }
@@ -242,10 +243,10 @@ fn decode(feed: Feed, data: &[u8]) -> Result<Payload, String> {
                 || live.info.containers.len() > 2000
                 || live.sample.cores.len() > 4096
             {
-                return Err("设备信息异常".into());
+                return Err(msg::malformed_host().into());
             }
             if (now() - live.sample.t).abs() > 15. {
-                return Err("实时采样已过期，请检查设备时钟".into());
+                return Err(msg::stale_clock().into());
             }
             Payload::Live(Box::new(live))
         }
@@ -255,7 +256,7 @@ fn decode(feed: Feed, data: &[u8]) -> Result<Payload, String> {
             Payload::Storage(storage)
         }
         Feed::History => {
-            Payload::History(parse::<History>(data)?.frames().ok_or("历史采样列不匹配")?)
+            Payload::History(parse::<History>(data)?.frames().ok_or(msg::bad_columns())?)
         }
         Feed::Traffic => Payload::Traffic(parse(data)?),
         Feed::Services => Payload::Services(
@@ -310,7 +311,7 @@ mod tests {
         let mut store = Store::default();
         let data = br#"{"checked":1,"items":[]}"#;
         store.finish(Feed::Storage, decode(Feed::Storage, data), Duration::ZERO);
-        assert_eq!(store.problem(Feed::Storage), Some("存储快照已过期"));
+        assert_eq!(store.problem(Feed::Storage), Some(msg::stale_capacity()));
         store.finish(Feed::Storage, Err("offline".into()), Duration::ZERO);
         assert_eq!(store.problem(Feed::Storage), Some("offline"));
         assert!(store.storage.is_some());
@@ -340,6 +341,6 @@ mod tests {
 
     #[test]
     fn access_denied_is_not_a_timeout() {
-        assert!(failure(ureq::Error::StatusCode(403)).contains("拒绝访问"));
+        assert_eq!(failure(ureq::Error::StatusCode(403)), msg::forbidden());
     }
 }

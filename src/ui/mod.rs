@@ -1,8 +1,10 @@
+use crate::i18n::msg;
 mod chart;
 mod connect;
 use crate::config::Remote;
 use connect::{Editor, Household};
 mod kit;
+mod languages;
 mod pages;
 use crate::{
     feed::{self, Feed, Store},
@@ -23,18 +25,20 @@ enum Page {
     Services,
     Connection,
     Performance,
+    Languages,
 }
 impl Page {
     fn info(self) -> (&'static str, &'static str) {
         match self {
-            Self::Overview => ("系统概览", "overview"),
-            Self::Storage => ("存储空间", "drive"),
-            Self::Network => ("网络流量", "network"),
-            Self::Containers => ("Docker 容器", "cube"),
-            Self::Files => ("共享文件", "folder"),
-            Self::Services => ("服务中心", "apps"),
-            Self::Connection => ("设备与连接", "wifi"),
-            Self::Performance => ("性能详情", "activity"),
+            Self::Overview => (msg::overview(), "overview"),
+            Self::Storage => (msg::storage(), "drive"),
+            Self::Network => (msg::network(), "network"),
+            Self::Containers => (msg::containers(), "cube"),
+            Self::Files => (msg::shares(), "folder"),
+            Self::Services => (msg::services(), "apps"),
+            Self::Connection => (msg::devices(), "wifi"),
+            Self::Languages => (msg::language(), "globe"),
+            Self::Performance => (msg::performance(), "activity"),
         }
     }
 }
@@ -60,6 +64,7 @@ pub struct Dashboard {
     copied: Option<String>,
     scroll: ScrollHandle,
     traffic_services: bool,
+    locale_error: bool,
 }
 
 impl Dashboard {
@@ -86,6 +91,7 @@ impl Dashboard {
             copied: None,
             scroll: ScrollHandle::new(),
             traffic_services: false,
+            locale_error: false,
         };
         view.poll(false, cx);
         cx.spawn(async move |this, cx| {
@@ -168,15 +174,15 @@ impl Dashboard {
     }
     fn state(&self) -> (&'static str, u32) {
         if self.paused {
-            ("已暂停", MUTED)
+            (msg::paused(), MUTED)
         } else if self.active.is_none() {
-            ("离线演示", BLUE)
+            (msg::offline_demo(), BLUE)
         } else if self.store.problem(Feed::Live).is_some() {
-            ("连接异常", RED)
+            (msg::connection_issue(), RED)
         } else if self.store.live.is_none() {
-            ("连接中", ORANGE)
+            (msg::connecting(), ORANGE)
         } else {
-            ("在线", GREEN)
+            (msg::online(), GREEN)
         }
     }
     fn nav(&self, page: Page, cx: &Context<Self>) -> Stateful<Div> {
@@ -196,11 +202,24 @@ impl Dashboard {
             .when(selected, |d| d.bg(rgb(0xfbe2d4)))
             .when(!selected, |d| d.hover(|s| s.bg(rgb(0xe7ecf5))))
             .child(icon(key, 17., color))
-            .child(text(name, 14., color).font_weight(if selected {
-                FontWeight::SEMIBOLD
-            } else {
-                FontWeight::MEDIUM
-            }))
+            .child(
+                text(
+                    if page == Page::Containers {
+                        msg::nav_containers()
+                    } else {
+                        name
+                    },
+                    13.5,
+                    color,
+                )
+                .min_w_0()
+                .truncate()
+                .font_weight(if selected {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::MEDIUM
+                }),
+            )
             .when(page == Page::Containers, |d| {
                 d.when_some(self.store.live.as_ref(), |d, live| {
                     let count = live.info.containers.len();
@@ -217,7 +236,7 @@ impl Dashboard {
     fn sidebar(&self, cx: &Context<Self>, compact: bool) -> Div {
         let mut sidebar = col()
             .flex_none()
-            .w(px(if compact { 176. } else { 196. }))
+            .w(px(if compact { 198. } else { 218. }))
             .h_full()
             .bg(rgb(0xf2f3f6))
             .border_r_1()
@@ -241,7 +260,7 @@ impl Dashboard {
             );
         for (section, pages) in [
             (
-                "监控",
+                msg::monitoring(),
                 &[
                     Page::Overview,
                     Page::Storage,
@@ -249,7 +268,7 @@ impl Dashboard {
                     Page::Containers,
                 ][..],
             ),
-            ("资源", &[Page::Files, Page::Services][..]),
+            (msg::resources(), &[Page::Files, Page::Services][..]),
         ] {
             sidebar = sidebar.child(
                 bold(section, 11.5, MUTED)
@@ -263,7 +282,7 @@ impl Dashboard {
         }
         if !compact && !self.hosts.profiles.is_empty() {
             sidebar = sidebar.child(
-                bold("我的设备", 11.5, MUTED)
+                bold(msg::my_devices(), 11.5, MUTED)
                     .pl(px(12.))
                     .mt(px(12.))
                     .mb(px(6.)),
@@ -289,52 +308,63 @@ impl Dashboard {
         }
         let (status, color) = self.state();
         let warn = Feed::ALL.iter().any(|&f| self.store.problem(f).is_some());
-        sidebar.child(gap()).child(line()).child(
-            row()
-                .id("connection")
-                .control("设备与连接")
-                .gap(px(10.))
-                .p(px(10.))
-                .mt(px(4.))
-                .rounded(px(10.))
-                .when(self.page == Page::Connection, |s| s.bg(rgb(SKY)))
-                .hover(|s| s.bg(rgb(0xe4ebf5)))
-                .cursor_pointer()
-                .child(tile("wifi", if warn { ORANGE } else { color }, 30.))
-                .child(
-                    col()
-                        .gap(px(2.))
-                        .child(bold("设备与连接", 13., INK))
-                        .child(text(
-                            if warn && color == GREEN {
-                                "部分数据异常"
-                            } else if color == GREEN {
-                                "每 2 秒刷新"
-                            } else {
-                                status
-                            },
-                            11.5,
-                            if warn { ORANGE } else { MUTED },
-                        )),
-                )
-                .child(gap())
-                .child(icon("chevron", 13., MUTED))
-                .on_click(cx.listener(|this, _, window, cx| this.go(Page::Connection, window, cx))),
-        )
+        sidebar
+            .child(gap())
+            .child(line())
+            .child(self.language_button(cx))
+            .child(
+                row()
+                    .id("connection")
+                    .control(msg::devices())
+                    .gap(px(10.))
+                    .p(px(10.))
+                    .mt(px(4.))
+                    .rounded(px(10.))
+                    .when(self.page == Page::Connection, |s| s.bg(rgb(SKY)))
+                    .hover(|s| s.bg(rgb(0xe4ebf5)))
+                    .cursor_pointer()
+                    .child(tile("wifi", if warn { ORANGE } else { color }, 30.))
+                    .child(
+                        col()
+                            .min_w_0()
+                            .flex_1()
+                            .gap(px(2.))
+                            .child(bold(msg::nav_devices(), 13., INK).truncate())
+                            .child(
+                                text(
+                                    if warn && color == GREEN {
+                                        msg::partial_error()
+                                    } else if color == GREEN {
+                                        msg::refresh_interval()
+                                    } else {
+                                        status
+                                    },
+                                    11.5,
+                                    if warn { ORANGE } else { MUTED },
+                                )
+                                .min_w_0()
+                                .truncate(),
+                            ),
+                    )
+                    .child(icon("chevron", 13., MUTED))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.go(Page::Connection, window, cx)),
+                    ),
+            )
     }
     fn titlebar(&self, cx: &Context<Self>) -> Div {
         let label = if self.active.is_none() && !self.paused {
-            "本地演示数据".into()
+            msg::demo_data().into()
         } else if self.manual {
-            "正在刷新".into()
+            msg::refreshing().into()
         } else if self.paused {
-            "自动刷新已暂停".into()
+            msg::auto_paused().into()
         } else if let Some(live) = &self.store.live {
-            format!("{} 更新", clock(live.sample.t, "%H:%M:%S"))
+            msg::last_update(clock(live.sample.t, "%H:%M:%S"))
         } else if self.store.problem(Feed::Live).is_some() {
-            "连接失败，正在重试".into()
+            msg::retrying().into()
         } else {
-            "正在连接…".into()
+            msg::connecting_now().into()
         };
         row()
             .flex_none()
@@ -349,56 +379,67 @@ impl Dashboard {
                     .on_mouse_down(MouseButton::Left, move |event, w, _| drag(event, w))
                     .child(bold(self.page.info().0, 22., INK))
                     .child(gap())
-                    .child(text(label, 12.5, MUTED).mr(px(6.))),
+                    .child(text(label, 12.5, MUTED).min_w_0().truncate().mr(px(6.))),
             )
-            .when(self.page != Page::Connection, |d| {
-                d.child(
-                    row()
-                        .id("add-device")
-                        .control(if self.active.is_none() {
-                            "连接设备"
-                        } else {
-                            "切换设备"
-                        })
-                        .focus_visible(|s| s.bg(rgb(0x873118)))
-                        .cursor_pointer()
-                        .h(px(32.))
-                        .gap(px(6.))
-                        .px(px(12.))
-                        .rounded(px(8.))
-                        .bg(rgb(if self.active.is_none() { BLUE } else { INK }))
-                        .hover(|s| s.bg(rgb(0x9c3818)))
-                        .child(icon("server", 16., WHITE))
-                        .child(bold(
-                            if self.active.is_none() {
-                                "连接设备"
+            .when(
+                !matches!(self.page, Page::Connection | Page::Languages),
+                |d| {
+                    d.child(
+                        row()
+                            .id("add-device")
+                            .control(if self.active.is_none() {
+                                msg::connect_device()
                             } else {
-                                "切换设备"
-                            },
-                            13.,
-                            WHITE,
-                        ))
-                        .on_click(
-                            cx.listener(|s, _, window, cx| s.go(Page::Connection, window, cx)),
-                        ),
-                )
-            })
+                                msg::switch_device()
+                            })
+                            .focus_visible(|s| s.bg(rgb(0x873118)))
+                            .cursor_pointer()
+                            .h(px(32.))
+                            .gap(px(6.))
+                            .px(px(12.))
+                            .rounded(px(8.))
+                            .bg(rgb(if self.active.is_none() { BLUE } else { INK }))
+                            .hover(|s| s.bg(rgb(0x9c3818)))
+                            .child(icon("server", 16., WHITE))
+                            .child(bold(
+                                if self.active.is_none() {
+                                    msg::connect_device()
+                                } else {
+                                    msg::switch_device()
+                                },
+                                13.,
+                                WHITE,
+                            ))
+                            .on_click(
+                                cx.listener(|s, _, window, cx| s.go(Page::Connection, window, cx)),
+                            ),
+                    )
+                },
+            )
             .child(
                 button("pause")
                     .control(if self.paused {
-                        "继续自动刷新"
+                        msg::resume_auto()
                     } else {
-                        "暂停自动刷新"
+                        msg::pause_auto()
                     })
                     .child(icon(if self.paused { "play" } else { "pause" }, 15., TEXT))
-                    .child(text(if self.paused { "继续" } else { "暂停" }, 12.5, TEXT))
+                    .child(text(
+                        if self.paused {
+                            msg::resume()
+                        } else {
+                            msg::pause()
+                        },
+                        12.5,
+                        TEXT,
+                    ))
                     .on_click(cx.listener(|this, _, _, cx| this.pause(cx))),
             )
             .child(
                 button("refresh")
-                    .control("刷新全部")
+                    .control(msg::refresh_all())
                     .child(icon("refresh", 15., BLUE))
-                    .child(bold("刷新", 12.5, BLUE))
+                    .child(bold(msg::refresh(), 12.5, BLUE))
                     .on_click(cx.listener(|this, _, _, cx| this.poll(true, cx))),
             )
     }
@@ -408,7 +449,7 @@ impl Dashboard {
             Page::Storage => Feed::Storage,
             Page::Services => Feed::Services,
             Page::Network if self.store.problem(Feed::Traffic).is_some() => Feed::Traffic,
-            Page::Connection | Page::Files => return None,
+            Page::Connection | Page::Files | Page::Languages => return None,
             _ => Feed::Live,
         };
         let message = self.store.problem(feed)?;
@@ -416,27 +457,32 @@ impl Dashboard {
             return None;
         }
         let suffix = if feed != Feed::Storage && self.store.state(feed).updated.is_some() {
-            "，保留上次结果"
+            msg::retained()
         } else {
             ""
         };
         Some(
             row()
                 .id("details")
-                .control("查看连接问题")
+                .control(msg::connection_help())
                 .cursor_pointer()
                 .bg(rgb(0xfff3df))
                 .px(px(14.))
                 .rounded(px(9.))
-                .h(px(38.))
+                .min_h(px(38.))
+                .py(px(7.))
+                .gap(px(6.))
                 .flex_none()
-                .child(text(
-                    format!("{}：{message}{suffix}", feed.label()),
-                    13.,
-                    0x93591c,
-                ))
-                .child(gap())
-                .child(text("查看详情", 13., 0x93591c))
+                .child(
+                    text(
+                        msg::status_note(feed.label(), message, suffix),
+                        13.,
+                        0x93591c,
+                    )
+                    .flex_1()
+                    .whitespace_normal(),
+                )
+                .child(text(msg::view_details(), 13., 0x93591c))
                 .child(icon("chevron", 14., 0x93591c))
                 .on_click(cx.listener(|this, _, window, cx| this.go(Page::Connection, window, cx))),
         )
@@ -455,7 +501,7 @@ impl Render for Dashboard {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let height = f32::from(w.viewport_size().height);
         let width = f32::from(w.viewport_size().width);
-        let compact = height < 690. || width < 1050.;
+        let compact = height < 722. || width < 1050.;
         let content = match self.page {
             Page::Overview => self.overview(height, width, cx),
             Page::Performance => self.performance(cx),
@@ -465,6 +511,7 @@ impl Render for Dashboard {
             Page::Files => self.files(cx),
             Page::Services => self.services(cx),
             Page::Connection => self.connection(cx),
+            Page::Languages => self.language_picker(cx),
         };
         let body = col()
             .id("scroller")
@@ -490,6 +537,8 @@ impl Render for Dashboard {
             .bg(rgb(0xf8f9fb))
             .text_color(rgb(INK))
             .track_focus(&self.focus)
+            .on_action(cx.listener(|s, _: &crate::Languages, w, cx| s.go(Page::Languages, w, cx)))
+            .on_action(cx.listener(|s, a: &crate::SelectLanguage, _, cx| s.set_language(a.0, cx)))
             .on_action(|_: &crate::FocusNext, w, cx| w.focus_next(cx))
             .on_action(|_: &crate::FocusPrevious, w, cx| w.focus_prev(cx))
             .on_action(|_: &crate::Close, w, _| w.remove_window())

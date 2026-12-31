@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import tarfile
 import zipfile
@@ -84,13 +85,14 @@ def main() -> None:
                     portable(path.read_bytes())
                     z.write(path,root+str(path.relative_to(OUT)))
             z.write('LICENSE',root+'LICENSE')
-            z.write('agent/README.md',root+'AGENT.md')
+            for guide in [Path('README.md'), *sorted(Path('docs').glob('README.*.md')),
+                          Path('agent/README.md'), Path('assets/mark.svg')]:
+                data=guide.read_bytes()
+                if guide.suffix=='.md':
+                    # The source model isn't in the binary archive. Keep a plain source reference.
+                    data=re.sub(rb'\[([^\]]+)\]\((?:\.\./)?src/model\.rs\)', rb'\1 (`src/model.rs`)', data)
+                z.writestr(root+guide.as_posix(),portable(data))
             z.writestr(root+'THIRD-PARTY.txt',portable(notices(triple,['Cargo.toml','agent/Cargo.toml'])))
-            z.writestr(root+'开始使用.txt',
-                       '双击 RBay.app 浏览离线演示。\n'
-                       '监控远端 Linux 主机时，请使用对应 Linux 采集端而非此包中的 Mac 版。\n'
-                       '点“连接设备 → 添加设备”，按提示填写接口地址与访问令牌。详情见 AGENT.md。\n'
-                       '本地预览构建，未经过 Apple 公证。可从源码构建。\n')
         files.append(dest)
     for arch in ('x86_64','aarch64'):
         binary=OUT/f'rbay-agent-linux-{arch}'

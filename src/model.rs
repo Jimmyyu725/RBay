@@ -1,3 +1,4 @@
+use crate::i18n::msg;
 use chrono::{DateTime, Local};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -36,9 +37,9 @@ pub fn uptime(t: f64) -> String {
     let minutes = t as u64 / 60;
     let hours = minutes / 60;
     if hours >= 24 {
-        format!("{} 天 {} 小时", hours / 24, hours % 24)
+        msg::uptime_days(hours / 24, hours % 24)
     } else {
-        format!("{hours} 小时 {} 分", minutes % 60)
+        msg::uptime_hours(hours, minutes % 60)
     }
 }
 
@@ -284,9 +285,9 @@ impl Period {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Self::Hour => "按小时",
-            Self::Day => "按天",
-            Self::Month => "按月",
+            Self::Hour => msg::hourly(),
+            Self::Day => msg::daily(),
+            Self::Month => msg::monthly(),
         }
     }
 }
@@ -391,6 +392,6 @@ mod tests {
         assert_eq!(bytes(1024 * 1024), "1.00 MiB");
         assert_eq!(bytes(1024_u64.pow(4)), "1.00 TiB");
         assert_eq!(bytes(0), "0 B");
-        assert_eq!(uptime(3660.), "1 小时 1 分");
+        assert_eq!(uptime(3660.), msg::uptime_hours(1, 1));
     }
 }
