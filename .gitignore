@@ -1,0 +1,14 @@
+/target/
+/dist/
+/agent/target/
+.DS_Store
+*.local
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.token
+**/config.json
+**/profiles.json
+*.log
