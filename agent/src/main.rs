@@ -1,4 +1,4 @@
-//! RBay agent: read-only system metrics over loopback HTTP.
+//! RBay agent: system metrics and opt-in container actions over loopback HTTP.
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 compile_error!("rbay-agent supports macOS and Linux only");
@@ -53,9 +53,9 @@ fn run(config: Config) -> Result<(), String> {
         let storage = Arc::new(Mutex::new(storage::root_only()));
         storage::spawn(storage.clone(), disks)?;
         let metrics = sampler::spawn(disk_updates)?;
-        let containers = Arc::new(Mutex::new(Vec::new()));
+        let containers = Arc::new(docker::Containers::new(config.manage));
         if config.docker {
-            tokio::spawn(docker::poll(containers.clone()));
+            tokio::spawn(containers.clone().poll());
         }
 
         let app = api::router(api::AppState {

@@ -32,6 +32,7 @@ pub struct Config {
     pub port: u16,
     pub token: Token,
     pub docker: bool,
+    pub manage: bool,
     pub services: Value,
 }
 
@@ -57,16 +58,25 @@ impl Config {
                 .filter(|port| *port != 0)
                 .ok_or("RBAY_PORT must be a number from 1 to 65535")?,
         };
-        let docker = match lookup("RBAY_DOCKER")?.as_deref() {
+        let docker_setting = lookup("RBAY_DOCKER")?;
+        let docker = match docker_setting.as_deref() {
             None | Some("" | "0" | "false") => false,
             Some("1" | "true") => true,
             Some(_) => return Err("RBAY_DOCKER must be 1 or 0".into()),
+        };
+        let manage = match lookup("RBAY_MANAGE")?.as_deref() {
+            None | Some("") => false,
+            Some("containers") if docker_setting.as_deref() == Some("1") => true,
+            Some("containers") => {
+                return Err("RBAY_MANAGE=containers requires RBAY_DOCKER=1".into());
+            }
+            Some(_) => return Err("RBAY_MANAGE must be empty or containers".into()),
         };
         let services = match lookup("RBAY_SERVICES_FILE")? {
             None => Value::Array(Vec::new()),
             Some(path) => load_services(&path)?,
         };
-        Ok(Self { port, token: Token::parse(token)?, docker, services })
+        Ok(Self { port, token: Token::parse(token)?, docker, manage, services })
     }
 }
 

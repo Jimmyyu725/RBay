@@ -1,0 +1,71 @@
+#!/bin/sh
+# Strict test double: never delegate to a Docker engine.
+set -eu
+cd "${RBAY_FIXTURE:?missing fixture directory}"
+if [ "${RBAY_TOKEN+x}" = x ]; then
+    touch leaked
+    exit 75
+fi
+reject() { echo "unexpected docker arguments" >&2; exit 64; }
+printf '%s\n' "$*" >> calls
+
+row() {
+    extra=
+    if [ "$ids" = yes ]; then extra=',"id":"'"$3"'"'; fi
+    case "$2" in
+        running) status="Up 1 minute" ;;
+        exited) status="Exited (0)" ;;
+        *) reject ;;
+    esac
+    printf '{"name":"%s","state":"%s","status":"%s","image":"busybox:test"%s}\n' "$1" "$2" "$status" "$extra"
+}
+
+case "$1" in
+    ps)
+        [ "$#" = 4 ] && [ "$2" = --all ] && [ "$3" = --format ] || reject
+        case "$4" in
+            '{"name":{{json .Names}},"state":{{json .State}},"status":{{json .Status}},"image":{{json .Image}}}') ids=no ;;
+            '{"name":{{json .Names}},"state":{{json .State}},"status":{{json .Status}},"image":{{json .Image}},"id":{{json .ID}}}') ids=yes ;;
+            *) reject ;;
+        esac
+        [ ! -e ps.fail ] || exit 1
+        state=running
+        if [ -f state ]; then state=$(cat state); fi
+        row rbay-test "$state" 0123456789ab
+        row rbay-ephemeral running 111111111111
+        row rbay-broken exited 222222222222
+        row rbay-no-id running invalid
+        ;;
+    inspect)
+        [ "$#" = 6 ] && [ "$2" = --type ] && [ "$3" = container ] &&
+            [ "$4" = --format ] && [ "$5" = '{{.HostConfig.AutoRemove}}' ] || reject
+        if [ -f inspect.fail ]; then echo 'inspect failed' >&2; exit 1; fi
+        if [ -f inspect.invalid ]; then echo 'unknown'; exit 0; fi
+        case "$6" in
+            0123456789ab|222222222222) echo false ;;
+            111111111111) echo true ;;
+            *) reject ;;
+        esac
+        ;;
+    start|stop|restart)
+        [ "$#" = 2 ] || reject
+        if [ "$2" = 222222222222 ]; then
+            printf 'test: port already in use\r\n' >&2
+            exit 1
+        fi
+        [ "$2" = 0123456789ab ] || reject
+        if [ -e hold ]; then
+            touch entered
+            n=0
+            while [ -e hold ]; do
+                n=$((n + 1))
+                [ "$n" -lt 300 ] || exit 1
+                sleep 0.05
+            done
+        fi
+        if [ "$1" = stop ]; then echo exited > next; else echo running > next; fi
+        mv next state
+        echo "$2"
+        ;;
+    *) reject ;;
+esac
