@@ -7,7 +7,7 @@ mod kit;
 mod languages;
 mod pages;
 use crate::{
-    feed::{self, Feed, Store},
+    feed::{self, ActionResult, ContainerAction, Feed, Store},
     model::{self, Period, clock},
 };
 use chart::*;
@@ -43,6 +43,20 @@ impl Page {
     }
 }
 
+#[derive(Clone, PartialEq, Eq)]
+struct ContainerRequest {
+    id: String,
+    name: String,
+    action: ContainerAction,
+}
+
+struct ContainerOperation {
+    request: ContainerRequest,
+    result: Option<ActionResult>,
+    // Don't offer another action based on the pre-action snapshot.
+    awaiting_live: bool,
+}
+
 pub struct Dashboard {
     store: Store,
     active: Option<Remote>,
@@ -61,6 +75,8 @@ pub struct Dashboard {
     manual: bool,
     filter: usize,
     expanded: Option<String>,
+    confirmation: Option<ContainerRequest>,
+    operation: Option<ContainerOperation>,
     copied: Option<String>,
     scroll: ScrollHandle,
     traffic_services: bool,
@@ -88,6 +104,8 @@ impl Dashboard {
             manual: false,
             filter: 0,
             expanded: None,
+            confirmation: None,
+            operation: None,
             copied: None,
             scroll: ScrollHandle::new(),
             traffic_services: false,
@@ -125,32 +143,122 @@ impl Dashboard {
             if status.busy || (!manual && !status.due()) {
                 continue;
             }
-            status.start(feed);
-            let Some(remote) = self.active.clone() else {
-                self.store
-                    .finish(feed, Ok(crate::demo::sample(feed)), Duration::ZERO);
-                cx.notify();
-                continue;
-            };
-            let epoch = self.epoch;
-            let client = self.agent.clone();
-            let started = Instant::now();
-            let job = cx.background_spawn(async move { feed::read(&client, feed, &remote) });
-            cx.spawn(async move |this, cx| {
-                let result = job.await;
-                let _ = this.update(cx, |view, cx| {
-                    if view.epoch != epoch {
-                        return;
-                    }
-                    view.store.finish(feed, result, started.elapsed());
-                    if !view.store.status.iter().any(|s| s.busy) {
-                        view.manual = false;
-                    }
-                    cx.notify();
-                });
-            })
-            .detach();
+            self.request_feed(feed, cx);
         }
+    }
+
+    fn request_feed(&mut self, feed: Feed, cx: &mut Context<Self>) {
+        let status = &mut self.store.status[feed as usize];
+        status.start(feed);
+        let sequence = status.sequence;
+        let Some(remote) = self.active.clone() else {
+            self.store
+                .finish(feed, Ok(crate::demo::sample(feed)), Duration::ZERO);
+            cx.notify();
+            return;
+        };
+        let epoch = self.epoch;
+        let client = self.agent.clone();
+        let started = Instant::now();
+        let job = cx.background_spawn(async move { feed::read(&client, feed, &remote) });
+        cx.spawn(async move |this, cx| {
+            let result = job.await;
+            let _ = this.update(cx, |view, cx| {
+                // A forced post-action read supersedes even an in-flight Live request.
+                if view.epoch != epoch || view.store.state(feed).sequence != sequence {
+                    return;
+                }
+                view.store.finish(feed, result, started.elapsed());
+                if feed == Feed::Live {
+                    if let Some(op) = &mut view.operation {
+                        op.awaiting_live = false;
+                    }
+                    if view
+                        .confirmation
+                        .as_ref()
+                        .is_some_and(|r| !view.can_request(r))
+                    {
+                        view.confirmation = None;
+                    }
+                }
+                if !view.store.status.iter().any(|s| s.busy) {
+                    view.manual = false;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn container_actions(&self, row: &model::Container) -> &'static [ContainerAction] {
+        let busy = self
+            .operation
+            .as_ref()
+            .is_some_and(|op| op.result.is_none() || op.awaiting_live);
+        self.store.actions(self.active.as_ref(), row, busy)
+    }
+
+    fn can_request(&self, request: &ContainerRequest) -> bool {
+        self.page == Page::Containers
+            && self.expanded.as_ref() == Some(&request.name)
+            && self.store.live.as_ref().is_some_and(|live| {
+                live.info.containers.iter().any(|row| {
+                    row.id.as_ref() == Some(&request.id)
+                        && row.name == request.name
+                        && self.container_actions(row).contains(&request.action)
+                })
+            })
+    }
+
+    fn request_action(
+        &mut self,
+        request: ContainerRequest,
+        confirmed: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_request(&request) {
+            return;
+        }
+        if request.action != ContainerAction::Start {
+            if !confirmed {
+                self.confirmation = Some(request);
+                cx.notify();
+                return;
+            }
+            if self.confirmation.as_ref() != Some(&request) {
+                return;
+            }
+        }
+        let Some(remote) = self.active.clone() else {
+            return;
+        };
+        let epoch = self.epoch;
+        let id = request.id.clone();
+        let action = request.action;
+        self.confirmation = None;
+        self.operation = Some(ContainerOperation {
+            request,
+            result: None,
+            awaiting_live: false,
+        });
+        self.scroll.set_offset(point(px(0.), px(0.)));
+        cx.notify();
+        let job = cx.background_spawn(async move { feed::manage(&remote, &id, action) });
+        cx.spawn(async move |this, cx| {
+            let result = job.await;
+            let _ = this.update(cx, |view, cx| {
+                if view.epoch != epoch {
+                    return;
+                }
+                if let Some(op) = &mut view.operation {
+                    op.result = Some(result);
+                    op.awaiting_live = true;
+                    view.request_feed(Feed::Live, cx);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     fn pause(&mut self, cx: &mut Context<Self>) {
@@ -168,6 +276,7 @@ impl Dashboard {
         self.page = page;
         self.hover = None;
         self.expanded = None;
+        self.confirmation = None;
         self.copied = None;
         self.scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();

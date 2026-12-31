@@ -249,5 +249,20 @@
   "docker_removing": "削除中",
   "edit_device": "編集",
   "nav_containers": "コンテナ",
-  "nav_devices": "デバイス"
+  "nav_devices": "デバイス",
+  "container_start": "起動",
+  "container_stop": "停止",
+  "container_restart": "再起動",
+  "confirm_stop": "「{0}」を停止しますか？次に起動するまでサービスを利用できなくなります。",
+  "confirm_restart": "「{0}」を再起動しますか？サービスが一時的に中断されます。",
+  "action_running": "Docker の応答を待っています…",
+  "action_done": "操作が完了し、新しい状態を確認しました。",
+  "action_current": "コマンドを実行しました。現在の状態：{0}。",
+  "action_pending": "結果は未確定です。しばらくしてから更新してください。",
+  "action_unknown": "応答がありません。操作は実行された可能性があります。更新して確認してください。",
+  "action_missing": "コンテナが見つからないか、管理が無効です。更新して確認してください。",
+  "action_busy": "別の操作が進行中です。しばらくお待ちください。",
+  "action_autoremove": "停止できません。--rm 付きのコンテナは停止すると Docker によって削除されます。",
+  "action_error": "Docker エラー：{0}",
+  "action_enable": "読み取り専用です。管理するには、エージェントの起動時に RBAY_DOCKER=1 と RBAY_MANAGE=containers を設定してください。"
 }

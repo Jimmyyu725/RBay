@@ -249,5 +249,20 @@
   "docker_removing": "Usuwanie",
   "edit_device": "Edytuj",
   "nav_containers": "Kontenery",
-  "nav_devices": "Urządzenia"
+  "nav_devices": "Urządzenia",
+  "container_start": "Uruchom",
+  "container_stop": "Zatrzymaj",
+  "container_restart": "Uruchom ponownie",
+  "confirm_stop": "Zatrzymać {0}? Usługi będą niedostępne do następnego uruchomienia.",
+  "confirm_restart": "Uruchomić ponownie {0}? Nastąpi krótka przerwa w działaniu usług.",
+  "action_running": "Oczekiwanie na odpowiedź Dockera…",
+  "action_done": "Gotowe. Sprawdzono nowy stan.",
+  "action_current": "Wykonano polecenie. Bieżący stan: {0}.",
+  "action_pending": "Oczekiwanie na wynik. Odśwież za chwilę.",
+  "action_unknown": "Brak odpowiedzi. Operacja mogła zostać wykonana. Odśwież, aby sprawdzić.",
+  "action_missing": "Nie znaleziono kontenera lub zarządzanie jest wyłączone. Odśwież, aby sprawdzić.",
+  "action_busy": "Trwa inna operacja. Poczekaj.",
+  "action_autoremove": "Zatrzymanie zablokowane: Docker usunąłby ten kontener z opcją --rm.",
+  "action_error": "Błąd Dockera: {0}",
+  "action_enable": "Tylko odczyt. Aby włączyć zarządzanie, uruchom agenta z RBAY_DOCKER=1 i RBAY_MANAGE=containers."
 }

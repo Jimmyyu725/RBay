@@ -219,6 +219,8 @@ impl Dashboard {
     }
     fn activate_device(&mut self, target: Option<Remote>, cx: &mut Context<Self>) {
         self.epoch += 1;
+        self.confirmation = None;
+        self.operation = None;
         self.store = Store::default();
         self.active = target;
         self.editor = None;

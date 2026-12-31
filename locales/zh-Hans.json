@@ -249,5 +249,20 @@
   "docker_removing": "移除中",
   "edit_device": "编辑",
   "nav_containers": "Docker 容器",
-  "nav_devices": "设备与连接"
+  "nav_devices": "设备与连接",
+  "container_start": "启动",
+  "container_stop": "停止",
+  "container_restart": "重启",
+  "confirm_stop": "停止「{0}」？其提供的服务将中断，直到再次启动。",
+  "confirm_restart": "重启「{0}」？其提供的服务将短暂中断。",
+  "action_running": "正在等待 Docker 返回结果…",
+  "action_done": "操作完成，已核对新状态。",
+  "action_current": "命令已执行，当前状态：{0}。",
+  "action_pending": "结果待确认，请稍后刷新。",
+  "action_unknown": "未收到结果，操作可能已执行，请刷新核对。",
+  "action_missing": "找不到容器或管理功能未开启，请刷新核对。",
+  "action_busy": "另一项操作正在进行，请稍候。",
+  "action_autoremove": "已拒绝停止：Docker 会自动删除带 --rm 的容器。",
+  "action_error": "Docker 错误：{0}",
+  "action_enable": "当前只读。要开启管理，请在启动采集端时同时设置 RBAY_DOCKER=1 和 RBAY_MANAGE=containers。"
 }

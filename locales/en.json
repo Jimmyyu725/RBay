@@ -249,5 +249,20 @@
   "docker_removing": "Removing",
   "edit_device": "Edit",
   "nav_containers": "Containers",
-  "nav_devices": "Devices"
+  "nav_devices": "Devices",
+  "container_start": "Start",
+  "container_stop": "Stop",
+  "container_restart": "Restart",
+  "confirm_stop": "Stop {0}? Its services will be unavailable until you start it again.",
+  "confirm_restart": "Restart {0}? Its services will be interrupted briefly.",
+  "action_running": "Waiting for Docker…",
+  "action_done": "Done. The new state was verified.",
+  "action_current": "The command ran. Current state: {0}.",
+  "action_pending": "The result is pending. Refresh in a moment.",
+  "action_unknown": "No result received. The action may have run. Refresh to check.",
+  "action_missing": "Container not found or management is disabled. Refresh to check.",
+  "action_busy": "Another action is in progress. Please wait.",
+  "action_autoremove": "Stop blocked: Docker would delete this --rm container.",
+  "action_error": "Docker error: {0}",
+  "action_enable": "Read-only. To enable actions, start the agent with RBAY_DOCKER=1 and RBAY_MANAGE=containers."
 }

@@ -249,5 +249,20 @@
   "docker_removing": "Suppression",
   "edit_device": "Modifier",
   "nav_containers": "Conteneurs",
-  "nav_devices": "Appareils"
+  "nav_devices": "Appareils",
+  "container_start": "Démarrer",
+  "container_stop": "Arrêter",
+  "container_restart": "Redémarrer",
+  "confirm_stop": "Arrêter {0} ? Ses services seront indisponibles jusqu’au prochain démarrage.",
+  "confirm_restart": "Redémarrer {0} ? Ses services seront brièvement interrompus.",
+  "action_running": "En attente de Docker…",
+  "action_done": "Terminé. Le nouvel état a été vérifié.",
+  "action_current": "Commande exécutée. État actuel : {0}.",
+  "action_pending": "Résultat en attente. Actualisez dans un instant.",
+  "action_unknown": "Aucun résultat reçu. L’action a peut-être été exécutée. Actualisez pour vérifier.",
+  "action_missing": "Conteneur introuvable ou gestion désactivée. Actualisez pour vérifier.",
+  "action_busy": "Une autre action est en cours. Veuillez patienter.",
+  "action_autoremove": "Arrêt refusé : Docker supprimerait ce conteneur lancé avec --rm.",
+  "action_error": "Erreur Docker : {0}",
+  "action_enable": "Lecture seule. Pour activer la gestion, lancez l’agent avec RBAY_DOCKER=1 et RBAY_MANAGE=containers."
 }

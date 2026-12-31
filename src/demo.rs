@@ -55,6 +55,7 @@ fn live(t: f64) -> Live {
     .into_iter()
     .enumerate()
     .map(|(i, name)| Container {
+        id: None,
         name: name.to_string(),
         state: "running".into(),
         image: format!("demo/{name}:1.0"),
@@ -68,6 +69,7 @@ fn live(t: f64) -> Live {
     Live {
         sample,
         info: Host {
+            manage: Vec::new(),
             host: "Atlas".into(),
             kernel: "Linux · 6.12".into(),
             cores: 8,

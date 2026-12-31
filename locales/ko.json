@@ -249,5 +249,20 @@
   "docker_removing": "제거 중",
   "edit_device": "편집",
   "nav_containers": "컨테이너",
-  "nav_devices": "기기"
+  "nav_devices": "기기",
+  "container_start": "시작",
+  "container_stop": "중지",
+  "container_restart": "다시 시작",
+  "confirm_stop": "{0} 컨테이너를 중지할까요? 다시 시작할 때까지 서비스를 이용할 수 없습니다.",
+  "confirm_restart": "{0} 컨테이너를 다시 시작할까요? 서비스가 잠시 중단됩니다.",
+  "action_running": "Docker 응답을 기다리는 중…",
+  "action_done": "작업이 완료되어 새 상태를 확인했습니다.",
+  "action_current": "명령이 실행되었습니다. 현재 상태: {0}.",
+  "action_pending": "결과를 기다리는 중입니다. 잠시 후 새로 고치세요.",
+  "action_unknown": "결과를 받지 못했습니다. 작업이 실행되었을 수 있으니 새로 고쳐 확인하세요.",
+  "action_missing": "컨테이너가 없거나 관리 기능이 꺼져 있습니다. 새로 고쳐 확인하세요.",
+  "action_busy": "다른 작업이 진행 중입니다. 잠시 기다려 주세요.",
+  "action_autoremove": "중지를 차단했습니다. Docker가 --rm 컨테이너를 자동으로 삭제합니다.",
+  "action_error": "Docker 오류: {0}",
+  "action_enable": "읽기 전용입니다. 관리하려면 에이전트를 시작할 때 RBAY_DOCKER=1 및 RBAY_MANAGE=containers를 설정하세요."
 }

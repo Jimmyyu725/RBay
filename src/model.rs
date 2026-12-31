@@ -57,14 +57,41 @@ pub struct Host {
     pub load: [f64; 3],
     pub cores: usize,
     pub containers: Vec<Container>,
+    #[serde(default)]
+    pub manage: Vec<String>,
+}
+
+impl Host {
+    pub fn manages_containers(&self) -> bool {
+        self.manage.iter().any(|name| name == "containers")
+    }
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Container {
+    #[serde(default)]
+    pub id: Option<String>,
     pub name: String,
     pub state: String,
     pub status: String,
     pub image: String,
+}
+
+pub fn valid_container_id(id: &str) -> bool {
+    (12..=64).contains(&id.len()) && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+pub fn container_state(state: &str) -> &str {
+    match state {
+        "running" => msg::running(),
+        "exited" | "stopped" => msg::docker_stopped(),
+        "paused" => msg::docker_paused(),
+        "created" => msg::docker_created(),
+        "restarting" => msg::docker_restarting(),
+        "removing" => msg::docker_removing(),
+        "dead" => msg::docker_dead(),
+        other => other,
+    }
 }
 
 impl Container {

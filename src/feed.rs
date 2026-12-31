@@ -1,6 +1,6 @@
 use crate::i18n::msg;
 use crate::model::*;
-use serde::de::DeserializeOwned;
+use serde::{Deserialize, de::DeserializeOwned};
 use std::time::{Duration, Instant};
 
 use crate::config::{self, Remote};
@@ -55,6 +55,7 @@ pub struct Status {
     pub updated: Option<f64>,
     pub error: Option<String>,
     pub busy: bool,
+    pub sequence: u64,
     pub latency: u128,
     next: Option<Instant>,
 }
@@ -66,6 +67,7 @@ impl Status {
 
     pub fn start(&mut self, feed: Feed) {
         self.busy = true;
+        self.sequence += 1;
         self.next = Some(Instant::now() + Duration::from_secs(feed.interval()));
     }
 }
@@ -107,6 +109,32 @@ impl Store {
                 Some(msg::stale_capacity())
             }
             _ => None,
+        }
+    }
+
+    pub fn actions(
+        &self,
+        remote: Option<&Remote>,
+        row: &Container,
+        busy: bool,
+    ) -> &'static [ContainerAction] {
+        use ContainerAction::*;
+        if busy
+            || !remote.is_some_and(|r| r.token.is_some() && !r.profile.portal)
+            || !self
+                .live
+                .as_ref()
+                .is_some_and(|l| l.info.manages_containers())
+            || self.problem(Feed::Live).is_some()
+            || !row.id.as_deref().is_some_and(valid_container_id)
+        {
+            return &[];
+        }
+        match row.state.as_str() {
+            "running" => &[Restart, Stop],
+            "created" | "exited" => &[Start],
+            "restarting" => &[Stop],
+            _ => &[],
         }
     }
 
@@ -174,16 +202,151 @@ fn failure(e: ureq::Error) -> String {
     }
 }
 
+fn bearer(token: &str) -> Result<ureq::http::HeaderValue, &'static str> {
+    let mut header = ureq::http::HeaderValue::from_str(&format!("Bearer {token}"))
+        .map_err(|_| msg::token_format())?;
+    header.set_sensitive(true);
+    Ok(header)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContainerAction {
+    Start,
+    Stop,
+    Restart,
+}
+
+impl ContainerAction {
+    pub fn verb(self) -> &'static str {
+        match self {
+            Self::Start => "start",
+            Self::Stop => "stop",
+            Self::Restart => "restart",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Start => msg::container_start(),
+            Self::Stop => msg::container_stop(),
+            Self::Restart => msg::container_restart(),
+        }
+    }
+
+    fn expected(self) -> &'static str {
+        match self {
+            Self::Start | Self::Restart => "running",
+            Self::Stop => "exited",
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ActionResult {
+    Complete,
+    Current(String),
+    Pending,
+    Unknown,
+    Http(u16),
+    Docker(String),
+}
+
+impl ActionResult {
+    pub fn message(&self) -> String {
+        match self {
+            Self::Complete => msg::action_done().into(),
+            Self::Current(state) => msg::action_current(container_state(state)),
+            Self::Pending => msg::action_pending().into(),
+            Self::Unknown => msg::action_unknown().into(),
+            Self::Http(401) => msg::invalid_token().into(),
+            Self::Http(403) => msg::forbidden().into(),
+            Self::Http(404) => msg::action_missing().into(),
+            Self::Http(409) => msg::action_busy().into(),
+            Self::Http(422) => msg::action_autoremove().into(),
+            Self::Http(code) => msg::http_status(code),
+            Self::Docker(detail) => msg::action_error(detail),
+        }
+    }
+}
+
+pub fn manage(remote: &Remote, id: &str, action: ContainerAction) -> ActionResult {
+    use ActionResult::*;
+    let Some(token) = remote.token.as_deref().filter(|_| !remote.profile.portal) else {
+        return Http(401);
+    };
+    let Ok(auth) = bearer(token) else {
+        return Http(401);
+    };
+    if !valid_container_id(id) {
+        return Http(404);
+    }
+
+    // One fresh connection, no redirects, no retries. A lost response isn't evidence of failure.
+    let url = format!(
+        "{}/api/containers/{id}/{}",
+        remote.profile.url,
+        action.verb()
+    );
+    let Ok(mut response) = client()
+        .post(url)
+        .config()
+        .timeout_global(Some(Duration::from_secs(45)))
+        .http_status_as_error(false)
+        .build()
+        .header("Authorization", auth)
+        .header("Accept", "application/json")
+        .send_empty()
+    else {
+        return Unknown;
+    };
+    let code = response.status().as_u16();
+    let Ok(body) = response
+        .body_mut()
+        .with_config()
+        .limit(64 * 1024)
+        .read_to_vec()
+    else {
+        return Unknown;
+    };
+    let json = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+    match code {
+        200 => match json.get("container") {
+            Some(serde_json::Value::Null) => Pending,
+            Some(value) => match Container::deserialize(value) {
+                Ok(row) if row.id.as_deref() == Some(id) => {
+                    if row.state == action.expected() {
+                        Complete
+                    } else {
+                        Current(row.state)
+                    }
+                }
+                _ => Unknown,
+            },
+            None => Unknown,
+        },
+        202 => Pending,
+        500 => match json.get("detail").and_then(|v| v.as_str()) {
+            Some(detail) => Docker(
+                detail
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .take(300)
+                    .collect(),
+            ),
+            None => Http(500),
+        },
+        300..=399 | 502..=504 => Unknown,
+        _ => Http(code),
+    }
+}
+
 pub fn read(client: &ureq::Agent, feed: Feed, remote: &Remote) -> Result<Payload, String> {
     let mut request = client
         .get(format!("{}{}", remote.profile.url, feed.path()))
         .header("Accept", "application/json")
         .header("Cache-Control", "no-cache");
     if let Some(token) = &remote.token {
-        let mut h = ureq::http::HeaderValue::from_str(&format!("Bearer {token}"))
-            .map_err(|_| msg::token_format())?;
-        h.set_sensitive(true);
-        request = request.header("Authorization", h);
+        request = request.header("Authorization", bearer(token)?);
     }
     let mut response = request.call().map_err(failure)?;
     if !response.status().is_success() {
@@ -342,5 +505,213 @@ mod tests {
     #[test]
     fn access_denied_is_not_a_timeout() {
         assert_eq!(failure(ureq::Error::StatusCode(403)), msg::forbidden());
+    }
+
+    const ID: &str = "0123456789ab";
+    const TEST_TOKEN: &str = "test-client-123456789abcdef";
+
+    fn remote(url: &str, token: &str) -> Remote {
+        Remote::new(
+            config::Profile::new("Test", url, "", "", false).unwrap(),
+            token,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn legacy_host_and_container_are_read_only() {
+        let host: Host = serde_json::from_str(r#"{"host":"test","kernel":"linux","uptime":10,"cores":1,"load":[0,0,0],"containers":[{"name":"a","image":"b","state":"running","status":"Up"}]}"#).unwrap();
+        assert!(!host.manages_containers());
+        assert!(host.containers[0].id.is_none());
+    }
+
+    #[test]
+    fn actions_require_fresh_live_token_capability_and_known_state() {
+        use ContainerAction::*;
+        let mut store = Store::default();
+        store.finish(
+            Feed::Live,
+            Ok(crate::demo::sample(Feed::Live)),
+            Duration::ZERO,
+        );
+        let server = remote(config::LOCAL, TEST_TOKEN);
+        let portal = Remote::new(
+            config::Profile::new("Portal", "https://example.org", "", "", true).unwrap(),
+            "",
+        )
+        .unwrap();
+        let mut c = store.live.as_mut().unwrap().info.containers.remove(0);
+        assert!(store.actions(Some(&server), &c, false).is_empty());
+        store
+            .live
+            .as_mut()
+            .unwrap()
+            .info
+            .manage
+            .push("containers".into());
+        for id in [None, Some("../bogus".into()), Some("0123456789AB".into())] {
+            c.id = id;
+            assert!(store.actions(Some(&server), &c, false).is_empty());
+        }
+        c.id = Some(ID.into());
+        for (state, expected) in [
+            ("running", &[Restart, Stop][..]),
+            ("created", &[Start]),
+            ("exited", &[Start]),
+            ("restarting", &[Stop]),
+            ("paused", &[]),
+            ("dead", &[]),
+            ("removing", &[]),
+            ("other", &[]),
+        ] {
+            c.state = state.to_owned();
+            assert_eq!(store.actions(Some(&server), &c, false), expected);
+        }
+        c.state = "running".to_owned();
+        assert!(store.actions(None, &c, false).is_empty());
+        assert!(store.actions(Some(&portal), &c, false).is_empty());
+        assert!(store.actions(Some(&server), &c, true).is_empty());
+        store.status[Feed::Live as usize].error = Some("offline".into());
+        assert!(store.actions(Some(&server), &c, false).is_empty());
+        store.status[Feed::Live as usize].error = None;
+        store.live.as_mut().unwrap().sample.t -= 30.;
+        assert!(store.actions(Some(&server), &c, false).is_empty());
+    }
+
+    #[test]
+    fn no_post_without_token_or_valid_id() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let mut server = remote(
+            &format!("http://{}", listener.local_addr().unwrap()),
+            TEST_TOKEN,
+        );
+        assert_eq!(
+            manage(&server, "../test", ContainerAction::Stop),
+            ActionResult::Http(404)
+        );
+        server.token = None;
+        assert_eq!(
+            manage(&server, ID, ContainerAction::Stop),
+            ActionResult::Http(401)
+        );
+        server.profile.portal = true;
+        assert_eq!(
+            manage(&server, ID, ContainerAction::Stop),
+            ActionResult::Http(401)
+        );
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+    }
+
+    // Keep the listener alive until manage() returns so redirects and duplicate
+    // writes are observable even on a dropped connection.
+    fn stub(code: u16, body: &str) -> ActionResult {
+        use std::io::{BufRead, BufReader, Write};
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = remote(&url, TEST_TOKEN);
+        listener.set_nonblocking(true).unwrap();
+        let job = std::thread::spawn(move || manage(&server, ID, ContainerAction::Start));
+        let mut calls = 0;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !job.is_finished() {
+            assert!(Instant::now() < deadline, "client did not finish");
+            let Ok((mut stream, _)) = listener.accept() else {
+                std::thread::sleep(Duration::from_millis(2));
+                continue;
+            };
+            calls += 1;
+            // Accepted sockets inherit O_NONBLOCK on macOS.
+            stream.set_nonblocking(false).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut lines = BufReader::new(&stream).lines().map(Result::unwrap);
+            assert_eq!(
+                lines.next().unwrap(),
+                format!("POST /api/containers/{ID}/start HTTP/1.1")
+            );
+            let headers = lines.take_while(|s| !s.is_empty()).collect::<Vec<_>>();
+            assert!(headers.iter().any(|h| h.eq_ignore_ascii_case(&format!("authorization: Bearer {TEST_TOKEN}"))));
+            if code != 0 {
+                write!(stream, "HTTP/1.1 {code} test\r\nConnection: close\r\nLocation: {url}/redirect\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+            }
+        }
+        let result = job.join().unwrap();
+        assert_eq!(calls, 1);
+        result
+    }
+
+    #[test]
+    fn post_outcomes_require_a_matching_authoritative_row() {
+        use ActionResult::*;
+        let running = r#"{"container":{"id":"0123456789ab","name":"a","state":"running","image":"b","status":"Up"}}"#;
+        assert_eq!(stub(200, running), Complete);
+        assert_eq!(
+            stub(200, &running.replace("running", "exited")),
+            Current("exited".into())
+        );
+        assert_eq!(stub(200, &running.replace(ID, "111111111111")), Unknown);
+        assert_eq!(stub(200, r#"{"container":null}"#), Pending);
+        assert_eq!(stub(200, "bad json"), Unknown);
+        assert_eq!(stub(202, r#"{"pending":true}"#), Pending);
+        for code in [401, 403, 404, 405, 409, 422] {
+            assert_eq!(stub(code, "{}"), Http(code));
+        }
+        assert_eq!(
+            stub(500, r#"{"error":"docker failed","detail":"bad port"}"#),
+            Docker("bad port".into())
+        );
+    }
+
+    #[test]
+    fn no_retries_no_redirects_and_no_false_failures() {
+        for code in [0, 302, 307, 308, 502, 503, 504] {
+            assert_eq!(stub(code, ""), ActionResult::Unknown);
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the isolated loopback test agent, see scripts/test-manage.sh"]
+    fn manage_round_trip() {
+        use ContainerAction::*;
+        let url = std::env::var("RBAY_TEST_URL").unwrap();
+        let port = url
+            .strip_prefix("http://127.0.0.1:")
+            .unwrap()
+            .parse::<u16>()
+            .unwrap();
+        assert_ne!(port, 0);
+        let server = remote(&url, &std::env::var("RBAY_TEST_TOKEN").unwrap());
+        let client = client();
+        let read_target = || {
+            let Payload::Live(live) = read(&client, Feed::Live, &server).unwrap() else {
+                unreachable!()
+            };
+            assert!(live.info.manages_containers());
+            let mut rows = live
+                .info
+                .containers
+                .into_iter()
+                .filter(|row| row.name == "rbay-test");
+            let target = rows.next().expect("missing isolated test container");
+            assert!(rows.next().is_none());
+            target
+        };
+        let mut row = read_target();
+        assert!(row.running());
+        let id = row.id.clone().unwrap();
+        for action in [Stop, Start, Restart] {
+            assert_eq!(row.id.as_deref(), Some(id.as_str()));
+            assert_eq!(manage(&server, &id, action), ActionResult::Complete);
+            row = read_target();
+            assert_eq!(row.id.as_deref(), Some(id.as_str()));
+            assert_eq!(row.state, action.expected());
+            println!("rbay-test: {} -> {} (Live)", action.verb(), row.state);
+        }
     }
 }

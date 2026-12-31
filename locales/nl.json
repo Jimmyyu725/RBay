@@ -249,5 +249,20 @@
   "docker_removing": "Verwijderen",
   "edit_device": "Bewerk",
   "nav_containers": "Containers",
-  "nav_devices": "Apparaten"
+  "nav_devices": "Apparaten",
+  "container_start": "Starten",
+  "container_stop": "Stoppen",
+  "container_restart": "Herstarten",
+  "confirm_stop": "{0} stoppen? De diensten zijn niet beschikbaar tot de volgende start.",
+  "confirm_restart": "{0} herstarten? De diensten worden kort onderbroken.",
+  "action_running": "Wachten op Docker…",
+  "action_done": "Voltooid. De nieuwe status is gecontroleerd.",
+  "action_current": "Opdracht uitgevoerd. Huidige status: {0}.",
+  "action_pending": "Nog geen resultaat. Vernieuw over enkele ogenblikken.",
+  "action_unknown": "Geen resultaat ontvangen. De actie is mogelijk uitgevoerd. Vernieuw om dit te controleren.",
+  "action_missing": "Container niet gevonden of beheer uitgeschakeld. Vernieuw om dit te controleren.",
+  "action_busy": "Er wordt al een andere actie uitgevoerd. Even geduld.",
+  "action_autoremove": "Stoppen geblokkeerd: Docker zou deze container met --rm verwijderen.",
+  "action_error": "Docker-fout: {0}",
+  "action_enable": "Alleen-lezen. Start de agent met RBAY_DOCKER=1 en RBAY_MANAGE=containers om beheer in te schakelen."
 }

@@ -574,6 +574,124 @@ impl Dashboard {
         page
     }
 
+    fn operation_notice(&self) -> Option<Div> {
+        let op = self.operation.as_ref()?;
+        let color = match op.result.as_ref() {
+            None => BLUE,
+            Some(ActionResult::Complete) => GREEN,
+            Some(ActionResult::Pending | ActionResult::Current(_) | ActionResult::Unknown) => {
+                0x93591c
+            }
+            Some(_) => RED,
+        };
+        let title = format!("{} · {}", op.request.name, op.request.action.label());
+        let detail = op
+            .result
+            .as_ref()
+            .map(ActionResult::message)
+            .unwrap_or_else(|| msg::action_running().to_owned());
+        Some(
+            col()
+                .flex_none()
+                .gap(px(3.))
+                .rounded(px(8.))
+                .p(px(12.))
+                .mb(px(12.))
+                .bg(rgb(color).alpha(0.08))
+                .child(bold(title, 13., color).whitespace_normal())
+                .child(text(detail, 13., INK).whitespace_normal()),
+        )
+    }
+
+    fn action_controls(
+        &self,
+        host: &model::Host,
+        c: &model::Container,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        let remote = self.active.as_ref()?;
+        if remote.token.is_none() || remote.profile.portal {
+            return None;
+        }
+        if !host.manages_containers() {
+            return Some(text(msg::action_enable(), 12.5, MUTED).whitespace_normal());
+        }
+        let id = c.id.as_ref()?;
+        let actions = self.container_actions(c);
+        if actions.is_empty() {
+            return None;
+        }
+        if let Some(request) = self
+            .confirmation
+            .as_ref()
+            .filter(|r| &r.id == id && r.name == c.name && actions.contains(&r.action))
+        {
+            let question = match request.action {
+                ContainerAction::Restart => msg::confirm_restart(&c.name),
+                ContainerAction::Stop => msg::confirm_stop(&c.name),
+                ContainerAction::Start => return None,
+            };
+            let request = request.clone();
+            let label = request.action.label();
+            return Some(
+                col()
+                    .gap(px(9.))
+                    .mt(px(4.))
+                    .p(px(12.))
+                    .rounded(px(9.))
+                    .bg(rgb(0xfff3df))
+                    .child(text(question, 13., INK).whitespace_normal())
+                    .child(
+                        row()
+                            .gap(px(8.))
+                            .child(
+                                button("container-cancel")
+                                    .control(msg::cancel())
+                                    .child(text(msg::cancel(), 13., TEXT))
+                                    .on_click(cx.listener(|s, _, _, cx| {
+                                        s.confirmation = None;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                button("container-confirm")
+                                    .control(label)
+                                    .child(bold(label, 13., RED))
+                                    .on_click(cx.listener(move |s, e: &ClickEvent, _, cx| {
+                                        if e.click_count() <= 1 {
+                                            s.request_action(request.clone(), true, cx);
+                                        }
+                                    })),
+                            ),
+                    ),
+            );
+        }
+        let mut controls = row().gap(px(8.)).mt(px(4.));
+        for &action in actions {
+            let request = ContainerRequest {
+                id: id.clone(),
+                name: c.name.clone(),
+                action,
+            };
+            let color = match action {
+                ContainerAction::Start => GREEN,
+                ContainerAction::Restart => BLUE,
+                ContainerAction::Stop => RED,
+            };
+            controls = controls.child(
+                button(action.verb())
+                    .control(action.label())
+                    .child(bold(action.label(), 13., color))
+                    .on_click(cx.listener(move |s, e: &ClickEvent, _, cx| {
+                        if e.click_count() <= 1 {
+                            s.request_action(request.clone(), false, cx);
+                        }
+                    })),
+            );
+        }
+        Some(controls)
+    }
+
     pub(super) fn containers(&self, cx: &Context<Self>) -> Div {
         let Some(l) = &self.store.live else {
             return panel().child(empty(msg::waiting_docker()));
@@ -598,11 +716,12 @@ impl Dashboard {
                 cx.listener(move |s, _, _, cx| {
                     s.filter = i;
                     s.expanded = None;
+                    s.confirmation = None;
                     cx.notify()
                 }),
             ));
         }
-        let mut section = panel().p(px(18.)).child(
+        let mut section = panel().p(px(18.)).children(self.operation_notice()).child(
             row()
                 .child(filter)
                 .child(gap())
@@ -627,19 +746,7 @@ impl Dashboard {
             let name = c.name.clone();
             let expanded = self.expanded.as_ref() == Some(&name);
             let (status, color) = if !c.running() {
-                (
-                    match c.state.as_str() {
-                        "exited" | "stopped" => msg::docker_stopped(),
-                        "paused" => msg::docker_paused(),
-                        "created" => msg::docker_created(),
-                        "restarting" => msg::docker_restarting(),
-                        "removing" => msg::docker_removing(),
-                        "dead" => msg::docker_dead(),
-                        other => other,
-                    }
-                    .to_owned(),
-                    RED,
-                )
+                (model::container_state(&c.state).to_owned(), RED)
             } else if c.unhealthy() {
                 (msg::attention().into(), ORANGE)
             } else {
@@ -680,6 +787,7 @@ impl Dashboard {
                             .child(icon(if expanded { "down" } else { "chevron" }, 14., MUTED)),
                     )
                     .on_click(cx.listener(move |s, _, _, cx| {
+                        s.confirmation = None;
                         s.expanded = (!expanded).then(|| name.clone());
                         s.copied = None;
                         cx.notify();
@@ -695,7 +803,12 @@ impl Dashboard {
                         .child(text(c.image.clone(), 13., INK).whitespace_normal())
                         .child(
                             row()
-                                .child(text(c.status.clone(), 13., TEXT))
+                                .child(
+                                    text(c.status.clone(), 13., TEXT)
+                                        .flex_1()
+                                        .min_w_0()
+                                        .whitespace_normal(),
+                                )
                                 .child(gap())
                                 .child(
                                     button("copy-image")
@@ -722,7 +835,8 @@ impl Dashboard {
                                             cx.notify();
                                         })),
                                 ),
-                        ),
+                        )
+                        .children(self.action_controls(&l.info, c, cx)),
                 );
             }
             shown += 1;
