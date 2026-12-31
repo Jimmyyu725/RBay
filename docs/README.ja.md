@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · **日本語** · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay は Rust で開発された NAS 監視ツールです。GPUI を使った macOS ネイティブのクライアントで、CPU とメモリの使用率、ディスクの読み書き、ネットワーク通信量、Docker コンテナの状態をリアルタイムで確認できます。読み取り専用エージェントは Linux と macOS で動作します。クラウドアカウントやエージェントがなくても、オフラインデモを試せます。
+RBay は Rust で開発された NAS 監視・管理ツールです。GPUI を使った macOS ネイティブのクライアントで、CPU とメモリの使用率、ディスクの読み書き、ネットワーク通信量、Docker コンテナの状態をリアルタイムで確認できます。エージェントは Linux と macOS で動作し、既定では読み取り専用です。クラウドアカウントやエージェントがなくても、オフラインデモを試せます。
 
 ## 起動方法
 
@@ -69,6 +69,8 @@ open dist/RBay.app
 ### Docker 監視
 
 エージェントは既定では Docker を読み取りません。コンテナ情報を有効にするには、ホスト側で明示的に `RBAY_DOCKER=1` を設定して起動してください。エージェントが自動的に権限昇格を行うことはありません。
+
+**コンテナ管理（任意）**：Docker コンテキストと `DOCKER_HOST` を確認し、ホストで `RBAY_DOCKER=1` と `RBAY_MANAGE=containers` を両方設定してエージェントを起動します。トークンを持つ人は誰でも、一覧にある管理可能なすべてのコンテナを起動・停止・再起動できます。行を展開すると操作が表示され、停止・再起動の前には確認が求められます。`--rm` 付きのコンテナは Docker による自動削除を防ぐため停止できません。`RBAY_MANAGE` を解除してエージェントを再起動すると読み取り専用に戻ります。デモとポータルは常に読み取り専用です。
 
 ## インターフェース言語
 

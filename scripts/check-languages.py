@@ -33,7 +33,7 @@ def main():
         resolved = {(path.parent / link).resolve() for link in links if '://' not in link}
         assert all(f.is_file() and f.is_relative_to(ROOT) for f in resolved), (tag, 'bad link')
         assert set(documents) - {path} <= resolved, (tag, 'missing README cross-link')
-        for cmd in ['--lang','./scripts/build.sh','./scripts/try-local.sh','RBAY_TOKEN','RBAY_DOCKER','./scripts/check.sh','127.0.0.1:8791']:
+        for cmd in ['--lang','./scripts/build.sh','./scripts/try-local.sh','RBAY_TOKEN','RBAY_DOCKER','RBAY_MANAGE=containers','--rm','DOCKER_HOST','./scripts/check.sh','127.0.0.1:8791']:
             assert cmd in text, (tag, cmd)
         table = catalog(tag)
         assert table.keys() == base.keys(), tag

@@ -7,8 +7,8 @@
   <key>CFBundleName</key><string>RBay</string>
   <key>CFBundleDisplayName</key><string>RBay</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.0</string>
-  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleShortVersionString</key><string>0.3.0</string>
+  <key>CFBundleVersion</key><string>3</string>
   <key>CFBundleIconFile</key><string>RBay.icns</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string><string>zh-Hant</string><string>ja</string><string>ko</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>nl</string><string>pl</string><string>pt-BR</string><string>ru</string></array>

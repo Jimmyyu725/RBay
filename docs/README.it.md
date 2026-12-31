@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · **Italiano** · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay è uno strumento di monitoraggio per NAS scritto in Rust. Il client nativo per macOS usa GPUI per mostrare in tempo reale l’utilizzo di CPU e memoria, l’attività dei dischi, il traffico di rete e lo stato dei container Docker. L’agente di sola lettura funziona su Linux e macOS. Per provare la demo offline non servono né un account cloud né un agente.
+RBay è uno strumento di monitoraggio e gestione dei NAS scritto in Rust. Il client nativo per macOS usa GPUI per mostrare in tempo reale l’utilizzo di CPU e memoria, l’attività dei dischi, il traffico di rete e lo stato dei container Docker. L’agente funziona su Linux e macOS ed è in sola lettura per impostazione predefinita. Per provare la demo offline non servono né un account cloud né un agente.
 
 ## Tre modi per iniziare
 
@@ -71,6 +71,8 @@ dist/RBay.app/Contents/MacOS/RBay --lang it
 | ⌘7 | Dispositivi e connessione | Aggiungere, cambiare, modificare, rimuovere o riconnettere host, oppure tornare alla demo |
 
 Altre scorciatoie: **⌘R** aggiorna manualmente, **⇧⌘P** mette in pausa o riprende l’aggiornamento automatico e **⌘W** chiude l’app. I sensori assenti mostrano `—`. Cronologia e traffico restano nella memoria dell’agente e ripartono da zero al riavvio. Le velocità live si aggiornano ogni ~2 s, mentre la capacità può avere fino a un minuto di ritardo. Volumi diversi possono condividere lo stesso disco fisico: non sommare direttamente i valori mostrati.
+
+**Gestione facoltativa dei container:** Verifica il contesto Docker e `DOCKER_HOST`, quindi avvia l’agente con `RBAY_DOCKER=1` e `RBAY_MANAGE=containers`. Chiunque abbia il token potrà avviare, arrestare e riavviare qualsiasi container gestibile in elenco. Espandi una riga per vedere le azioni. Il client chiede conferma prima di arrestare o riavviare un container. L’agente rifiuta di arrestare quelli con `--rm` perché Docker li eliminerebbe. Rimuovi `RBAY_MANAGE` e riavvia l’agente per tornare alla sola lettura. Demo e portale restano in sola lettura.
 
 ## Privacy, dati e sicurezza
 

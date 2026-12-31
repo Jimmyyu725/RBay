@@ -6,7 +6,7 @@
 
 [English](docs/README.en.md) · **简体中文** · [繁體中文](docs/README.zh-Hant.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Français](docs/README.fr.md) · [Italiano](docs/README.it.md) · [Nederlands](docs/README.nl.md) · [Polski](docs/README.pl.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Русский](docs/README.ru.md)
 
-RBay 是由 Rust 语言编写的 NAS 监控工具。原生 macOS 客户端基于 GPUI 构建，可实时查看 CPU 和内存使用率、磁盘读写、网络流量及 Docker 容器状态。只读采集端支持 Linux 和 macOS。无需云端账号，打开应用即可体验离线演示。
+RBay 是由 Rust 语言编写的 NAS 监控与管理工具。原生 macOS 客户端基于 GPUI 构建，可实时查看 CPU 和内存使用率、磁盘读写、网络流量及 Docker 容器状态。采集端支持 Linux 和 macOS，默认只读。无需云端账号，打开应用即可体验离线演示。
 
 ## 三种启动方式
 
@@ -63,6 +63,8 @@ open dist/RBay.app
 | ⌘7 | 设备与连接 | 添加、切换、编辑、移除或重连主机；可随时返回演示模式 |
 
 ⌘R 手动刷新，⇧⌘P 暂停或继续，⌘W 退出。传感器缺失显示“—”。历史和流量存在采集端内存中，重启后重新积累。实时速率约每 2 秒刷新，存储容量可能延迟一分钟。不同卷可能共用一块盘，不要把显示值直接相加。
+
+**可选容器管理**：在主机上启动采集端时同时设置 `RBAY_DOCKER=1` 和 `RBAY_MANAGE=containers`。请先核对 `DOCKER_HOST` 和当前 Docker 上下文。开启后，**持有令牌的人可以启动、停止和重启列表中的任意可管理容器**。在「Docker 容器」页展开一行即可操作；停止和重启会中断服务，客户端会再次确认。采集端拒绝停止使用 `--rm` 的容器，避免 Docker 自动删除它。只需监控时，去掉 `RBAY_MANAGE` 并重启采集端。演示和门户模式始终只读。
 
 ## 界面语言
 

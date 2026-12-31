@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · **Português (Brasil)** · [Русский](README.ru.md)
 
-O RBay é uma ferramenta de monitoramento de NAS escrita em Rust. O cliente nativo para macOS usa GPUI para mostrar em tempo real o uso de CPU e memória, a atividade dos discos, o tráfego de rede e o estado dos contêineres Docker. O agente somente leitura funciona no Linux e no macOS. Você pode testar a demonstração offline sem conta na nuvem e sem instalar o agente.
+O RBay é uma ferramenta de monitoramento e gerenciamento de NAS escrita em Rust. O cliente nativo para macOS usa GPUI para mostrar em tempo real o uso de CPU e memória, a atividade dos discos, o tráfego de rede e o estado dos contêineres Docker. O agente funciona no Linux e no macOS e, por padrão, é somente leitura. Você pode testar a demonstração offline sem conta na nuvem e sem instalar o agente.
 
 ## Três formas de começar
 
@@ -71,6 +71,8 @@ dist/RBay.app/Contents/MacOS/RBay --lang pt-BR
 | ⌘7 | Dispositivos e conexão | Adicionar, trocar, editar, remover ou reconectar hosts, ou voltar à demo a qualquer momento |
 
 Atalhos extras: **⌘R** atualiza manualmente, **⇧⌘P** pausa ou retoma a atualização automática e **⌘W** encerra o app. Sensores ausentes exibem `—`. Histórico e tráfego ficam na memória do agente e recomeçam após reiniciar. Taxas ao vivo atualizam a cada ~2 s e a capacidade pode ter atraso de até um minuto. Volumes diferentes podem compartilhar o mesmo disco; não some seus valores diretamente.
+
+**Gerenciamento opcional de contêineres:** Confira o contexto do Docker e `DOCKER_HOST`. Inicie o agente com `RBAY_DOCKER=1` e `RBAY_MANAGE=containers`. Qualquer pessoa com o token poderá iniciar, parar e reiniciar todos os contêineres gerenciáveis da lista. Expanda uma linha para ver as ações. O cliente solicita confirmação antes de parar ou reiniciar. O agente impede a parada de contêineres com `--rm` porque o Docker os removeria. Remova `RBAY_MANAGE` e reinicie o agente para voltar ao modo somente leitura. A demonstração e o portal continuam no modo somente leitura.
 
 ## Privacidade, dados e segurança
 

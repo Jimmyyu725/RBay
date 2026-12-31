@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Deutsch** · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay ist ein in Rust geschriebenes Tool zur NAS-Überwachung. Der native macOS-Client nutzt GPUI und zeigt CPU- und Speicherauslastung, Datenträgeraktivität, Netzwerkverkehr und den Status von Docker-Containern in Echtzeit an. Der Agent läuft unter Linux oder macOS und liest die Messwerte nur aus. Für die Offline-Demo brauchst du weder ein Cloud-Konto noch einen Agenten.
+RBay ist ein in Rust geschriebenes Tool zur Überwachung und Verwaltung von NAS-Systemen. Der native macOS-Client nutzt GPUI und zeigt CPU- und Speicherauslastung, Datenträgeraktivität, Netzwerkverkehr und den Status von Docker-Containern in Echtzeit an. Der Agent läuft unter Linux oder macOS und hat standardmäßig nur Lesezugriff. Für die Offline-Demo brauchst du weder ein Cloud-Konto noch einen Agenten.
 
 ## Drei Startarten
 
@@ -63,6 +63,8 @@ Das Skript baut fehlende Binärdateien für Client und Agent, erzeugt ein Einmal
 | ⌘7 | Geräte & Verbindung | Hosts hinzufügen, wechseln, bearbeiten, entfernen, neu verbinden oder zur Demo zurückkehren |
 
 Weitere Kürzel: `⌘R` manuell aktualisieren, `⇧⌘P` Auto-Aktualisierung pausieren/fortsetzen, `⌘W` Fenster schließen / beenden. Fehlende Sensoren erscheinen als „—“. Verlaufs- und Verkehrsdaten liegen nur im Arbeitsspeicher des Agents und beginnen nach einem Neustart neu. Live-Raten aktualisieren sich etwa alle 2 Sekunden, Speicherkapazitäten können bis zu einer Minute verzögert sein. Volumes können sich dieselbe physische Platte teilen und sollten nicht addiert werden.
+
+**Optionale Containerverwaltung:** Prüfe den Docker-Kontext und `DOCKER_HOST`. Starte den Agenten mit `RBAY_DOCKER=1` und `RBAY_MANAGE=containers`. Wer das Token hat, kann dann alle verwaltbaren Container der Liste starten, stoppen und neu starten. Klappe dazu die Zeile auf. Vor dem Stoppen oder Neustart fragt der Client nach. Der Agent verweigert das Stoppen von Containern mit `--rm`, da Docker sie sonst löschen würde. Entferne `RBAY_MANAGE` und starte den Agenten neu, um nur Lesezugriff zu gewähren. Demo und Portal bleiben schreibgeschützt.
 
 ## Sprache der Oberfläche
 

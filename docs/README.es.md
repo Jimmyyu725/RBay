@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · **Español** · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay es una herramienta de monitorización de NAS escrita en Rust. El cliente nativo para macOS usa GPUI para mostrar en tiempo real el uso de la CPU y la memoria, la actividad de los discos, el tráfico de red y el estado de los contenedores Docker. El agente de solo lectura funciona en Linux y macOS. Puedes probar la demo sin conexión, sin cuenta en la nube y sin instalar el agente.
+RBay es una herramienta de monitorización y gestión de NAS escrita en Rust. El cliente nativo para macOS usa GPUI para mostrar en tiempo real el uso de la CPU y la memoria, la actividad de los discos, el tráfico de red y el estado de los contenedores Docker. El agente funciona en Linux y macOS y, por defecto, es de solo lectura. Puedes probar la demo sin conexión, sin cuenta en la nube y sin instalar el agente.
 
 ## Tres formas de empezar
 
@@ -71,6 +71,8 @@ dist/RBay.app/Contents/MacOS/RBay --lang es
 | ⌘7 | Dispositivos y conexión | Añadir, cambiar, editar, eliminar o reconectar dispositivos, o volver a la demo en cualquier momento |
 
 Atajos adicionales: **⌘R** actualiza manualmente, **⇧⌘P** pausa o reanuda la actualización automática y **⌘W** cierra la aplicación. Los sensores no disponibles muestran `—`. El historial y el tráfico se almacenan en memoria del agente y se reinician al reiniciarlo. Las métricas en vivo se refrescan cada ~2 s y la capacidad puede retrasarse hasta un minuto. Distintos volúmenes pueden compartir el mismo disco físico: no sumes sus valores directamente.
+
+**Gestión opcional de contenedores:** Comprueba el contexto de Docker y `DOCKER_HOST`. Inicia el agente con `RBAY_DOCKER=1` y `RBAY_MANAGE=containers`. Cualquiera que tenga el token podrá iniciar, detener o reiniciar cualquier contenedor gestionable de la lista. Expande una fila para ver las acciones. El cliente pide confirmación antes de detener o reiniciar. El agente impide detener contenedores con `--rm` porque Docker los eliminaría. Quita `RBAY_MANAGE` y reinicia el agente para volver al modo de solo lectura. La demo y el portal siguen siendo de solo lectura.
 
 ## Privacidad, datos y seguridad
 

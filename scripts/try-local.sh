@@ -11,7 +11,7 @@ case "${1:-}" in
     ''|--probe) ;;
     *) echo '用法：./scripts/try-local.sh [--probe]' >&2; exit 2 ;;
 esac
-unset RBAY_SERVICES_FILE RBAY_DOCKER
+unset RBAY_SERVICES_FILE RBAY_DOCKER RBAY_MANAGE
 port="${RBAY_PORT:-8791}"
 [[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || { echo '端口无效' >&2; exit 2; }
 umask 077

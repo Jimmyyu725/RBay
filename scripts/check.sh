@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
+unset RBAY_MANAGE RBAY_DOCKER RBAY_TOKEN RBAY_SERVICES_FILE
 check() (
     cd "$1"
     cargo fmt --all --check
@@ -10,4 +11,7 @@ check() (
 )
 python3 scripts/check-languages.py
 check agent
-if [[ $(uname -s) == Darwin ]]; then check .; fi
+if [[ $(uname -s) == Darwin ]]; then
+    check .
+    ./scripts/test-manage.sh
+fi

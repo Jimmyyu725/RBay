@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · **Polski** · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay to narzędzie do monitorowania serwerów NAS napisane w języku Rust. Natywny klient macOS korzysta z GPUI i wyświetla w czasie rzeczywistym obciążenie procesora, zużycie pamięci, aktywność dysków, ruch sieciowy i stan kontenerów Docker. Agent działa w trybie tylko do odczytu w systemach Linux i macOS. Demo offline nie wymaga konta w chmurze ani instalowania agenta.
+RBay to narzędzie do monitorowania serwerów NAS i zarządzania nimi napisane w języku Rust. Natywny klient macOS korzysta z GPUI i wyświetla w czasie rzeczywistym obciążenie procesora, zużycie pamięci, aktywność dysków, ruch sieciowy i stan kontenerów Docker. Agent działa w systemach Linux i macOS, domyślnie w trybie tylko do odczytu. Demo offline nie wymaga konta w chmurze ani instalowania agenta.
 
 ## Trzy sposoby uruchomienia
 
@@ -63,6 +63,8 @@ Skrypt zbuduje brakujące binaria klienta i agenta, wygeneruje jednorazowy token
 | ⌘7 | Urządzenia | Dodawanie, przełączanie, edycja, usuwanie, ponowne łączenie hostów i powrót do trybu demo |
 
 Dodatkowe skróty: `⌘R` ręczne odświeżenie, `⇧⌘P` wstrzymanie/wznowienie auto-odświeżania, `⌘W` zamknięcie okna / zakończenie. Brakujące czujniki wyświetlają `—`. Historia i ruch są przechowywane wyłącznie w pamięci agenta i zerują się po restarcie. Prędkość na żywo odświeża się co ok. 2 sekundy, a pojemność dysków może mieć do minuty opóźnienia. Nie sumuj woluminów, które mogą współdzielić fizyczny dysk.
+
+**Opcjonalne zarządzanie kontenerami:** Sprawdź kontekst Dockera i `DOCKER_HOST`, a następnie uruchom agenta z ustawieniami `RBAY_DOCKER=1` i `RBAY_MANAGE=containers`. Każda osoba mająca token może wtedy uruchamiać, zatrzymywać i ponownie uruchamiać wszystkie kontenery z dostępnymi opcjami zarządzania na liście. Rozwiń wiersz, aby zobaczyć działania. Klient wymaga potwierdzenia zatrzymania i ponownego uruchomienia. Agent blokuje zatrzymywanie kontenerów z opcją `--rm`, ponieważ Docker by je usunął. Usuń `RBAY_MANAGE` i uruchom agenta ponownie, aby przywrócić tryb tylko do odczytu. Demo i portal zawsze działają tylko do odczytu.
 
 ## Język interfejsu
 

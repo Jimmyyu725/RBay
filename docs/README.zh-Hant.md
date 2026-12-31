@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay 是一款以 Rust 語言編寫的 NAS 監控工具。原生 macOS 用戶端採用 GPUI，可即時查看 CPU 與記憶體使用率、磁碟讀寫、網路流量及 Docker 容器狀態。唯讀採集器支援 Linux 與 macOS。無須雲端帳號，開啟 App 即可體驗離線示範。
+RBay 是一款以 Rust 語言編寫的 NAS 監控與管理工具。原生 macOS 用戶端採用 GPUI，可即時查看 CPU 與記憶體使用率、磁碟讀寫、網路流量及 Docker 容器狀態。採集端支援 Linux 與 macOS，預設為唯讀。無須雲端帳號，開啟 App 即可體驗離線示範。
 
 ## 三種啟動方式
 
@@ -69,6 +69,8 @@ open dist/RBay.app
 ### Docker 監控
 
 採集端預設不讀取 Docker。若要在主機上啟用容器資訊，啟動時須明確設定環境變數 `RBAY_DOCKER=1`，採集端不會代為提升權限。
+
+**選用的容器管理功能**：先確認 `DOCKER_HOST` 與目前的 Docker 環境，再於主機啟動採集端時同時設定 `RBAY_DOCKER=1` 和 `RBAY_MANAGE=containers`。啟用後，持有權杖的人可啟動、停止或重新啟動清單中所有可管理的容器。展開容器即可操作，停止和重新啟動前須再次確認。為避免 Docker 自動刪除容器，採集端拒絕停止帶有 `--rm` 的容器。移除 `RBAY_MANAGE` 並重新啟動採集端即可恢復唯讀。示範和門戶模式一律為唯讀。
 
 ## 介面語言
 

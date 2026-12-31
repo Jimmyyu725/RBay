@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Français** · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay est un outil de supervision de NAS écrit en Rust. Son client natif pour macOS utilise GPUI pour afficher en temps réel l’utilisation du processeur et de la mémoire, l’activité des disques, le trafic réseau et l’état des conteneurs Docker. L’agent en lecture seule fonctionne sous Linux et macOS. La démo hors ligne ne nécessite ni compte cloud ni agent.
+RBay est un outil de supervision et de gestion de NAS écrit en Rust. Son client natif pour macOS utilise GPUI pour afficher en temps réel l’utilisation du processeur et de la mémoire, l’activité des disques, le trafic réseau et l’état des conteneurs Docker. L’agent fonctionne sous Linux et macOS, en lecture seule par défaut. La démo hors ligne ne nécessite ni compte cloud ni agent.
 
 ## Trois façons de démarrer
 
@@ -71,6 +71,8 @@ dist/RBay.app/Contents/MacOS/RBay --lang fr
 | ⌘7 | Appareils et connexion | Ajouter, changer, modifier, supprimer ou reconnecter un hôte, ou revenir à la démo à tout moment |
 
 Raccourcis supplémentaires : **⌘R** actualise manuellement, **⇧⌘P** met en pause ou reprend l’actualisation auto et **⌘W** ferme l’application. Les capteurs absents affichent `—`. L’historique et le trafic résident dans la mémoire de l’agent et repartent à zéro après redémarrage. Les débits en direct se rafraîchissent toutes les ~2 s et la capacité peut avoir jusqu’à une minute de décalage. Des volumes distincts pouvant partager le même disque, n’additionnez pas leurs valeurs directement.
+
+**Gestion facultative des conteneurs :** Vérifiez le contexte Docker et `DOCKER_HOST`, puis lancez l’agent avec `RBAY_DOCKER=1` et `RBAY_MANAGE=containers`. Toute personne détenant le jeton peut alors démarrer, arrêter ou redémarrer chaque conteneur gérable de la liste. Dépliez la ligne pour accéder aux actions. Le client demande confirmation avant tout arrêt ou redémarrage. L’agent refuse d’arrêter les conteneurs lancés avec `--rm`, car Docker les supprimerait. Retirez `RBAY_MANAGE` et relancez l’agent pour revenir en lecture seule. La démo et le portail restent en lecture seule.
 
 ## Confidentialité, données et sécurité
 

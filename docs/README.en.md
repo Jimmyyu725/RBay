@@ -6,7 +6,7 @@
 
 **English** · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay is a NAS monitoring tool written in Rust. Its native macOS client uses GPUI to show CPU and memory usage, disk activity, network traffic, and Docker container status in real time. The read-only agent runs on Linux or macOS. Try the offline demo without a cloud account or a running agent.
+RBay is a NAS monitoring and management tool written in Rust. Its native macOS client uses GPUI to show CPU and memory usage, disk activity, network traffic, and Docker container status in real time. The agent runs on Linux or macOS and is read-only by default. Try the offline demo without a cloud account or a running agent.
 
 ## Getting Started
 
@@ -69,6 +69,8 @@ Missing sensors display `—`. History and traffic counters live in agent memory
 ### Docker Access
 
 By default, `rbay-agent` does not read Docker. To enable container monitoring on the host, explicitly set `RBAY_DOCKER=1` when starting the agent. The agent never escalates privileges on your behalf.
+
+**Optional container management:** Check the Docker context and `DOCKER_HOST` first. Start the agent with both `RBAY_DOCKER=1` and `RBAY_MANAGE=containers`. **Anyone with the token can then start, stop, or restart any manageable container in the list.** Expand a row to act. The client asks for confirmation before stopping or restarting a service. The agent refuses to stop containers started with `--rm` because Docker would delete them. Remove `RBAY_MANAGE` and restart the agent to restore read-only access. Demo and portal modes remain read-only.
 
 ## Interface Language
 

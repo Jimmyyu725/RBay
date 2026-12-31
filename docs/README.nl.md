@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · **Nederlands** · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay is een in Rust geschreven hulpmiddel voor het bewaken van je NAS. De native macOS-client gebruikt GPUI en toont in realtime het CPU- en geheugengebruik, de schijfactiviteit, het netwerkverkeer en de status van Docker-containers. De agent draait op Linux of macOS en leest alleen gegevens uit. Voor de offline demo heb je geen cloudaccount of agent nodig.
+RBay is een in Rust geschreven hulpmiddel voor het bewaken en beheren van je NAS. De native macOS-client gebruikt GPUI en toont in realtime het CPU- en geheugengebruik, de schijfactiviteit, het netwerkverkeer en de status van Docker-containers. De agent draait op Linux of macOS en heeft standaard alleen leesrechten. Voor de offline demo heb je geen cloudaccount of agent nodig.
 
 ## Drie manieren om te starten
 
@@ -63,6 +63,8 @@ Het script bouwt ontbrekende binaries voor client en agent, maakt een eenmalig t
 | ⌘7 | Apparaten | Hosts toevoegen, wisselen, bewerken, verwijderen, opnieuw verbinden of terugkeren naar de demo |
 
 Overige sneltoetsen: `⌘R` handmatig vernieuwen, `⇧⌘P` auto-vernieuwen pauzeren of hervatten, `⌘W` venster sluiten / afsluiten. Ontbrekende sensoren tonen `—`. Geschiedenis en verkeersstatistieken staan alleen in het geheugen van de agent en worden bij herstart gereset. Live-snelheden verversen elke ~2 seconden; opslagcapaciteit kan tot een minuut achterlopen. Tel volumes die mogelijk dezelfde schijf delen niet bij elkaar op.
+
+**Optioneel containerbeheer:** Controleer de Docker-context en `DOCKER_HOST`. Start de agent met zowel `RBAY_DOCKER=1` als `RBAY_MANAGE=containers`. Iedereen met het token kan dan alle beheerbare containers in de lijst starten, stoppen of herstarten. Klap een rij open voor de acties. De client vraagt om bevestiging bij stoppen of herstarten. De agent weigert containers met `--rm` te stoppen omdat Docker ze dan zou verwijderen. Verwijder `RBAY_MANAGE` en herstart de agent om terug te gaan naar alleen-lezen. De demo en het portaal blijven alleen-lezen.
 
 ## Interfacetaal
 

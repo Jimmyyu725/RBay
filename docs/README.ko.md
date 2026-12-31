@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · **한국어** · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay는 Rust로 개발한 NAS 모니터링 도구입니다. GPUI로 만든 macOS 네이티브 클라이언트에서 CPU와 메모리 사용률, 디스크 읽기 및 쓰기, 네트워크 트래픽, Docker 컨테이너 상태를 실시간으로 확인할 수 있습니다. 읽기 전용 에이전트는 Linux와 macOS에서 실행됩니다. 클라우드 계정이나 에이전트 없이도 오프라인 데모를 사용해 볼 수 있습니다.
+RBay는 Rust로 개발한 NAS 모니터링 및 관리 도구입니다. GPUI로 만든 macOS 네이티브 클라이언트에서 CPU와 메모리 사용률, 디스크 읽기 및 쓰기, 네트워크 트래픽, Docker 컨테이너 상태를 실시간으로 확인할 수 있습니다. 에이전트는 Linux와 macOS에서 실행되며 기본적으로 읽기 전용입니다. 클라우드 계정이나 에이전트 없이도 오프라인 데모를 사용해 볼 수 있습니다.
 
 ## 시작하기
 
@@ -69,6 +69,8 @@ open dist/RBay.app
 ### Docker 모니터링
 
 에이전트는 기본적으로 Docker를 읽지 않습니다. 호스트에서 컨테이너 조회를 켜려면 에이전트 실행 시 환경 변수 `RBAY_DOCKER=1`을 명시적으로 설정해야 하며, 에이전트는 대신 권한을 상승시키지 않습니다.
+
+**컨테이너 관리(선택 사항)**: Docker 컨텍스트와 `DOCKER_HOST`를 확인한 후 호스트에서 `RBAY_DOCKER=1`과 `RBAY_MANAGE=containers`를 함께 설정하여 에이전트를 시작하세요. 토큰을 가진 사람은 누구나 목록의 관리 가능한 모든 컨테이너를 시작, 중지 또는 다시 시작할 수 있습니다. 행을 펼치면 작업이 표시되며 중지 또는 다시 시작하기 전에 확인을 요청합니다. Docker가 자동으로 삭제하는 것을 막기 위해 `--rm` 컨테이너는 중지할 수 없습니다. `RBAY_MANAGE`를 해제하고 에이전트를 다시 시작하면 읽기 전용으로 돌아갑니다. 데모와 포털은 항상 읽기 전용입니다.
 
 ## 인터페이스 언어
 
