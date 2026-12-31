@@ -1,10 +1,11 @@
 [package]
-name = "baymeter-agent"
+name = "rbay-agent"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
-description = "Read-only, loopback-only system metrics agent for BayMeter"
+description = "Read-only, loopback-only system metrics agent for RBay"
 publish = false
+license = "MIT"
 
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }

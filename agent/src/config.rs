@@ -3,7 +3,7 @@
 use serde_json::Value;
 use subtle::ConstantTimeEq;
 
-pub const TOKEN_VAR: &str = "BAYMETER_TOKEN";
+pub const TOKEN_VAR: &str = "RBAY_TOKEN";
 const DEFAULT_PORT: u16 = 8791;
 const MIN_TOKEN_LEN: usize = 24;
 const MAX_SERVICES_BYTES: u64 = 64 * 1024;
@@ -13,9 +13,11 @@ pub struct Token(String);
 
 impl Token {
     fn parse(raw: String) -> Result<Self, String> {
-        if raw.len() < MIN_TOKEN_LEN || !raw.bytes().all(|b| b.is_ascii_graphic()) {
+        if !(MIN_TOKEN_LEN..=1024).contains(&raw.len())
+            || !raw.bytes().all(|b| b.is_ascii_graphic())
+        {
             return Err(format!(
-                "{TOKEN_VAR} must be at least {MIN_TOKEN_LEN} ASCII characters without whitespace"
+                "{TOKEN_VAR} must be {MIN_TOKEN_LEN} to 1024 ASCII characters without whitespace"
             ));
         }
         Ok(Self(raw))
@@ -47,20 +49,20 @@ impl Config {
         lookup: impl Fn(&str) -> Result<Option<String>, String>,
     ) -> Result<Self, String> {
         let token = lookup(TOKEN_VAR)?.ok_or_else(|| format!("{TOKEN_VAR} is required"))?;
-        let port = match lookup("BAYMETER_PORT")? {
+        let port = match lookup("RBAY_PORT")? {
             None => DEFAULT_PORT,
             Some(raw) => raw
                 .parse()
                 .ok()
                 .filter(|port| *port != 0)
-                .ok_or("BAYMETER_PORT must be a number from 1 to 65535")?,
+                .ok_or("RBAY_PORT must be a number from 1 to 65535")?,
         };
-        let docker = match lookup("BAYMETER_DOCKER")?.as_deref() {
+        let docker = match lookup("RBAY_DOCKER")?.as_deref() {
             None | Some("" | "0" | "false") => false,
             Some("1" | "true") => true,
-            Some(_) => return Err("BAYMETER_DOCKER must be 1 or 0".into()),
+            Some(_) => return Err("RBAY_DOCKER must be 1 or 0".into()),
         };
-        let services = match lookup("BAYMETER_SERVICES_FILE")? {
+        let services = match lookup("RBAY_SERVICES_FILE")? {
             None => Value::Array(Vec::new()),
             Some(path) => load_services(&path)?,
         };
@@ -69,29 +71,24 @@ impl Config {
 }
 
 fn load_services(path: &str) -> Result<Value, String> {
-    let size = std::fs::metadata(path)
-        .map_err(|e| format!("cannot read BAYMETER_SERVICES_FILE: {e}"))?
-        .len();
+    let size =
+        std::fs::metadata(path).map_err(|e| format!("cannot read RBAY_SERVICES_FILE: {e}"))?.len();
     if size > MAX_SERVICES_BYTES {
-        return Err("BAYMETER_SERVICES_FILE is larger than 64 KiB".into());
+        return Err("RBAY_SERVICES_FILE is larger than 64 KiB".into());
     }
     let text = std::fs::read_to_string(path)
-        .map_err(|e| format!("cannot read BAYMETER_SERVICES_FILE: {e}"))?;
+        .map_err(|e| format!("cannot read RBAY_SERVICES_FILE: {e}"))?;
     parse_services(&text)
 }
 
 fn parse_services(text: &str) -> Result<Value, String> {
     // Only the position is reported; serde messages can quote file content.
     let value: Value = serde_json::from_str(text).map_err(|e| {
-        format!(
-            "BAYMETER_SERVICES_FILE is not valid JSON (line {}, column {})",
-            e.line(),
-            e.column()
-        )
+        format!("RBAY_SERVICES_FILE is not valid JSON (line {}, column {})", e.line(), e.column())
     })?;
     match &value {
         Value::Array(items) if items.iter().all(Value::is_object) => Ok(value),
-        _ => Err("BAYMETER_SERVICES_FILE must contain a JSON array of objects".into()),
+        _ => Err("RBAY_SERVICES_FILE must contain a JSON array of objects".into()),
     }
 }
 
@@ -134,10 +131,10 @@ mod tests {
     #[test]
     fn rejects_bad_port_and_docker_switch() {
         for port in ["0", "65536", "-1", "abc", ""] {
-            assert!(load(&[(TOKEN_VAR, GOOD), ("BAYMETER_PORT", port)]).is_err());
+            assert!(load(&[(TOKEN_VAR, GOOD), ("RBAY_PORT", port)]).is_err());
         }
-        assert!(load(&[(TOKEN_VAR, GOOD), ("BAYMETER_DOCKER", "maybe")]).is_err());
-        assert!(load(&[(TOKEN_VAR, GOOD), ("BAYMETER_DOCKER", "1")]).ok().unwrap().docker);
+        assert!(load(&[(TOKEN_VAR, GOOD), ("RBAY_DOCKER", "maybe")]).is_err());
+        assert!(load(&[(TOKEN_VAR, GOOD), ("RBAY_DOCKER", "1")]).ok().unwrap().docker);
     }
 
     #[test]

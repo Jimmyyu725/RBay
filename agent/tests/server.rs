@@ -23,9 +23,9 @@ impl Drop for Agent {
 }
 
 fn command() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_baymeter-agent"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_rbay-agent"));
     for name in ["TOKEN", "PORT", "DOCKER", "SERVICES_FILE"] {
-        command.env_remove(format!("BAYMETER_{name}"));
+        command.env_remove(format!("RBAY_{name}"));
     }
     command
 }
@@ -33,8 +33,8 @@ fn command() -> Command {
 fn start() -> Agent {
     let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let child = command()
-        .env("BAYMETER_TOKEN", TOKEN)
-        .env("BAYMETER_PORT", port.to_string())
+        .env("RBAY_TOKEN", TOKEN)
+        .env("RBAY_PORT", port.to_string())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
@@ -79,7 +79,7 @@ fn keys(value: &Value) -> Vec<&str> {
 #[test]
 fn refuses_to_start_without_a_strong_token() {
     assert_eq!(command().output().unwrap().status.code(), Some(2));
-    let output = command().env("BAYMETER_TOKEN", "weak-secret").output().unwrap();
+    let output = command().env("RBAY_TOKEN", "weak-secret").output().unwrap();
     assert_eq!(output.status.code(), Some(2));
     let text = [output.stdout, output.stderr].concat();
     assert!(!String::from_utf8_lossy(&text).contains("weak-secret"));

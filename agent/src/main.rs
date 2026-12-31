@@ -1,7 +1,7 @@
-//! BayMeter agent: read-only system metrics over loopback HTTP.
+//! RBay agent: read-only system metrics over loopback HTTP.
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-compile_error!("baymeter-agent supports macOS and Linux only");
+compile_error!("rbay-agent supports macOS and Linux only");
 
 mod api;
 mod config;
@@ -24,14 +24,14 @@ fn main() -> ExitCode {
     let config = match Config::from_env() {
         Ok(config) => config,
         Err(message) => {
-            eprintln!("baymeter-agent: {message}");
+            eprintln!("rbay-agent: {message}");
             return ExitCode::from(2);
         }
     };
     match run(config) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            eprintln!("baymeter-agent: {message}");
+            eprintln!("rbay-agent: {message}");
             ExitCode::FAILURE
         }
     }
@@ -68,7 +68,7 @@ fn run(config: Config) -> Result<(), String> {
 
         let mut terminate =
             signal(SignalKind::terminate()).map_err(|e| format!("cannot handle SIGTERM: {e}"))?;
-        eprintln!("baymeter-agent: listening on http://127.0.0.1:{}", config.port);
+        eprintln!("rbay-agent: listening on http://127.0.0.1:{}", config.port);
         axum::serve(listener, app)
             .with_graceful_shutdown(async move {
                 tokio::select! {

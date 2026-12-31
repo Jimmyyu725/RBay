@@ -12,3 +12,4 @@
 **/config.json
 **/profiles.json
 *.log
+**/servers.json

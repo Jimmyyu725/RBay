@@ -32,8 +32,8 @@ pub async fn poll(shared: Arc<Mutex<Vec<Container>>>) {
         *shared.lock().unwrap() = containers;
         if error != last_error {
             match &error {
-                Some(e) => eprintln!("baymeter-agent: container list unavailable: {e}"),
-                None => eprintln!("baymeter-agent: container list available again"),
+                Some(e) => eprintln!("rbay-agent: container list unavailable: {e}"),
+                None => eprintln!("rbay-agent: container list available again"),
             }
             last_error = error;
         }

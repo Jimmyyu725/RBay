@@ -1,6 +1,6 @@
-# BayMeter 采集端
+# RBay 采集端
 
-在 Mac 或 Linux 上读取本机的 CPU、内存、网络、磁盘和温度，通过 HTTP 提供给 BayMeter 客户端。它只读，不执行远程命令，也没有读取任意文件的接口。
+在 Mac 或 Linux 上读取本机的 CPU、内存、网络、磁盘和温度，通过 HTTP 提供给 RBay 客户端。它只读，不执行远程命令，也没有读取任意文件的接口。
 
 ## 运行
 
@@ -8,18 +8,18 @@
 
 ```sh
 cargo build --release
-export BAYMETER_TOKEN="$(openssl rand -hex 32)"
-./target/release/baymeter-agent
+export RBAY_TOKEN="$(openssl rand -hex 32)"
+./target/release/rbay-agent
 ```
 
 客户端要填同一个密钥。上面的写法每次都会生成新密钥，长期使用时请把密钥存进系统钥匙串或只有自己能读的文件，不要提交到代码仓库。
 
 | 环境变量 | 必填 | 说明 |
 |---|---|---|
-| `BAYMETER_TOKEN` | 是 | 至少 24 个 ASCII 字符，不能有空格或换行。不合格就拒绝启动，任何输出都不会显示它 |
-| `BAYMETER_PORT` | 否 | 端口，默认 `8791` |
-| `BAYMETER_DOCKER` | 否 | 设为 `1` 才读取容器列表，默认关闭 |
-| `BAYMETER_SERVICES_FILE` | 否 | 本地 JSON 文件，内容是对象数组，启动时读一次，由 `/api/services` 原样返回，最大 64 KiB |
+| `RBAY_TOKEN` | 是 | 24 至 1024 个可打印 ASCII 字符，不能有空格或换行。不合格就拒绝启动，任何输出都不会显示它 |
+| `RBAY_PORT` | 否 | 端口，默认 `8791` |
+| `RBAY_DOCKER` | 否 | 设为 `1` 才读取容器列表，默认关闭 |
+| `RBAY_SERVICES_FILE` | 否 | 本地 JSON 文件，内容是对象数组，启动时读一次，由 `/api/services` 原样返回，最大 64 KiB |
 
 ## 从另一台电脑访问
 
@@ -68,3 +68,13 @@ Linux 上能使用 Docker 的账号基本等于拥有管理员权限，不要只
 cargo test
 cargo clippy --all-targets -- -D warnings
 ```
+
+## 可选服务目录
+
+给 `RBAY_SERVICES_FILE` 指定一个**单独的服务列表文件**，不要指向包含令牌的配置文件。其内容会原样返回给通过认证的客户端。示例：
+
+```json
+[{"name":"相册","href":"https://nas.example.org/photos/","description":"家庭图库"}]
+```
+
+Mac 客户端仅自动展示与当前接口地址同源的 HTTPS 链接。使用本地 HTTP 隧道时，请在客户端设置中手动添加 HTTPS 快捷链接。
