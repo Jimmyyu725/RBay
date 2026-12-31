@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
-unset RBAY_TOKEN RBAY_DOCKER RBAY_MANAGE RBAY_SERVICES_FILE DOCKER_HOST DOCKER_CONTEXT
+unset RBAY_WEB RBAY_FILES_ROOT RBAY_FILES_WRITE RBAY_TOKEN RBAY_DOCKER RBAY_MANAGE RBAY_SERVICES_FILE DOCKER_HOST DOCKER_CONTEXT
 [[ $# == 0 || ( $# == 1 && $1 == --ui ) ]] || { echo 'Usage: test-manage.sh [--ui]' >&2; exit 2; }
 ui=
 if [[ ${1:-} == --ui ]]; then

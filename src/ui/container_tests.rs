@@ -56,6 +56,7 @@ impl Agent {
             )
             .env("RBAY_TOKEN", TOKEN)
             .env("RBAY_PORT", port.to_string())
+            .env("RBAY_WEB", "1")
             .env("RBAY_FIXTURE", &dir)
             .env("RBAY_DOCKER", "1");
         if manage {
@@ -241,6 +242,21 @@ fn paused_then_stale(cx: &mut TestAppContext) {
     click(cx, msg::refresh_all(), 1);
     assert!(find(cx, "container-stale").is_none() && find(cx, "Start").is_some());
     assert!(view.read_with(cx, |d, _| d.paused));
+}
+
+#[gpui::test]
+fn console_button_requires_advertised_origin(cx: &mut TestAppContext) {
+    let agent = Agent::start(false);
+    let (view, cx) = open!(cx, agent);
+    click(cx, msg::shares(), 1);
+    assert!(find(cx, msg::web_console()).is_some());
+    view.update(cx, |d, cx| {
+        d.store.live.as_mut().unwrap().info.web = false;
+        cx.notify();
+    });
+    assert!(find(cx, msg::web_console()).is_none());
+    view.update(cx, |d, cx| d.activate_device(None, cx));
+    assert!(find(cx, msg::web_console()).is_none());
 }
 
 #[gpui::test]

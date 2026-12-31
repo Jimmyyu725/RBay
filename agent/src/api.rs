@@ -1,4 +1,4 @@
-//! HTTP routes. Every response, including 404, requires the token.
+//! All data routes require a token. Only the optional static console is public.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -22,6 +22,8 @@ use crate::traffic::Report;
 
 #[derive(Clone)]
 pub struct AppState {
+    pub web: bool,
+    pub workspace: Option<Arc<crate::library::Workspace>>,
     pub token: Arc<Token>,
     pub services: Arc<Value>,
     pub metrics: Arc<Mutex<Metrics>>,
@@ -45,10 +47,12 @@ struct Info {
     containers: Vec<Container>,
     #[serde(skip_serializing_if = "Option::is_none")]
     manage: Option<[&'static str; 1]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    web: Option<bool>,
 }
 
 pub fn router(state: AppState) -> Router {
-    let mut routes = Router::new()
+    let mut routes = crate::workspace_api::routes()
         .route("/metrics/live", get(live))
         .route("/metrics/history", get(history))
         .route("/metrics/traffic", get(traffic))
@@ -57,13 +61,16 @@ pub fn router(state: AppState) -> Router {
     if state.containers.managed() {
         routes = routes.route("/api/containers/{id}/{action}", post(manage));
     }
-    routes
+    let web = state.web;
+    let routes = routes
         .fallback(async || error(StatusCode::NOT_FOUND, "not found"))
         .method_not_allowed_fallback(async || {
             error(StatusCode::METHOD_NOT_ALLOWED, "method not allowed")
         })
         .layer(middleware::from_fn_with_state(state.clone(), guard))
-        .with_state(state)
+        .with_state(state);
+    // Only the opt-in static shell is public; it embeds no responses or credentials.
+    if web { routes.merge(crate::web::routes()) } else { routes }
 }
 
 async fn guard(State(state): State<AppState>, request: Request, next: Next) -> Response {
@@ -107,6 +114,7 @@ async fn live(State(state): State<AppState>) -> Json<Live> {
             load: info.load,
             cores: sample.cores.len(),
             containers,
+            web: state.web.then_some(true),
             manage: state.containers.managed().then_some(["containers"]),
         },
         sample,

@@ -24,7 +24,9 @@ impl Drop for Agent {
 
 fn command() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_rbay-agent"));
-    for name in ["TOKEN", "PORT", "DOCKER", "SERVICES_FILE"] {
+    for name in
+        ["TOKEN", "PORT", "DOCKER", "SERVICES_FILE", "MANAGE", "WEB", "FILES_ROOT", "FILES_WRITE"]
+    {
         command.env_remove(format!("RBAY_{name}"));
     }
     command

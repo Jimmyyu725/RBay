@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -sm) == "Darwin arm64" ]] || { echo "Requires macOS on Apple Silicon" >&2; exit 2; }
 export PATH="$HOME/.cargo/bin:$PATH"
-unset RBAY_TOKEN RBAY_DOCKER RBAY_MANAGE RBAY_SERVICES_FILE DOCKER_HOST DOCKER_CONTEXT
+unset RBAY_WEB RBAY_FILES_ROOT RBAY_FILES_WRITE RBAY_TOKEN RBAY_DOCKER RBAY_MANAGE RBAY_SERVICES_FILE DOCKER_HOST DOCKER_CONTEXT
 umask 077
 cache="$PWD/target/vm"
 mkdir -p "$cache/home"
@@ -59,11 +59,13 @@ test "$ID:$VERSION_ID" = debian:13
 test "$(id -u)" != 0
 unset DOCKER_HOST DOCKER_CONTEXT
 sudo -n apt-get -qq update
-sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y -qq install docker.io docker-cli busybox-static
+sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y -qq install docker.io docker-cli busybox-static python3
 sudo -n usermod -aG docker "$(id -un)"
 GUEST
 
 guest 'umask 077; cat > ./rbay-agent && chmod 700 ./rbay-agent' < target/linux/rbay-agent-linux-aarch64
+guest 'mkdir -p scripts agent/target/debug && ln -s "$PWD/rbay-agent" agent/target/debug/rbay-agent &&
+       cat >scripts/test-workspace.py && python3 scripts/test-workspace.py' < scripts/test-workspace.py
 guest 'bash -se' <<'GUEST'
 set -o pipefail
 unset DOCKER_HOST DOCKER_CONTEXT

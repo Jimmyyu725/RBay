@@ -15,7 +15,7 @@ import tomllib
 os.chdir(Path(__file__).resolve().parent.parent)
 VERSION = tomllib.loads(Path('Cargo.toml').read_text())['package']['version']
 NAME = f'RBay-{VERSION}'
-OUT = Path('dist')
+OUT = Path(os.environ.get('RBAY_DIST') or 'dist')
 
 
 def run(*args: str) -> bytes:
@@ -65,6 +65,7 @@ def portable(data: bytes) -> bytes:
 def main() -> None:
     if run('git','status','--porcelain').strip():
         raise SystemExit('Commit or isolate outstanding changes before packaging.')
+    OUT.mkdir(parents=True, exist_ok=True)
     files=[]
     src=OUT/f'{NAME}-source.zip'
     subprocess.run(['git','archive','--format=zip','--prefix',f'rbay-{VERSION}/',
@@ -85,6 +86,7 @@ def main() -> None:
                     portable(path.read_bytes())
                     z.write(path,root+str(path.relative_to(OUT)))
             z.write('LICENSE',root+'LICENSE')
+            z.write('scripts/try-console.sh',root+'RBay Console.command')
             for guide in [Path('README.md'), *sorted(Path('docs').glob('README.*.md')),
                           Path('agent/README.md'), Path('assets/mark.svg')]:
                 data=guide.read_bytes()

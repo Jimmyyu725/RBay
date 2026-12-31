@@ -58,7 +58,7 @@ This script builds the client and agent if needed, generates a one-time token, s
 | ⌘2 | Storage | System and mounted volume usage; Compatible Portal can also report storage pools and datasets |
 | ⌘3 | Network | Live speed plus hourly, daily, and monthly totals (tracked in UTC by the agent without WAN/LAN split) |
 | ⌘4 | Docker Containers | Filter by container state and expand to inspect or copy image names |
-| ⌘5 | Shared Files | Hand off user-configured SMB share paths to Finder (RBay does not manage credentials or file operations) |
+| ⌘5 | Shared Files | Hand off user-configured SMB share paths to Finder (Finder handles SMB credentials and operations) |
 | ⌘6 | Services | Open custom HTTPS shortcuts and same-origin HTTPS service directory links in your browser |
 | ⌘7 | Devices & Connections | Add, switch, edit, remove, or reconnect hosts, or return to demo mode anytime |
 
@@ -70,7 +70,9 @@ Missing sensors display `—`. History and traffic counters live in agent memory
 
 By default, `rbay-agent` does not read Docker. To enable container monitoring on the host, explicitly set `RBAY_DOCKER=1` when starting the agent. The agent never escalates privileges on your behalf.
 
-**Optional container management:** Check the Docker context and `DOCKER_HOST` first. Start the agent with both `RBAY_DOCKER=1` and `RBAY_MANAGE=containers`. **Anyone with the token can then start, stop, or restart any manageable container in the list.** Expand a row to act. The client asks for confirmation before stopping or restarting a service. The agent refuses to stop or restart containers started with `--rm` because Docker would delete them. Remove `RBAY_MANAGE` and restart the agent to restore read-only access. Demo and portal modes remain read-only.
+**Web console, files and storage:** Start the agent with `RBAY_WEB=1`. Open `http://127.0.0.1:8791/console/` locally or through the SSH tunnel and enter the same token. File access is off by default. Set `RBAY_FILES_ROOT` to the absolute path of an existing dedicated directory for read-only browsing and downloads. Add `RBAY_FILES_WRITE=1` only if every token holder may upload, create folders, rename, move items to trash, restore them and change the capacity warning and free-space reserve. Docker permissions are separate.
+
+**Optional container management:** Check the Docker context and `DOCKER_HOST` first. Start the agent with both `RBAY_DOCKER=1` and `RBAY_MANAGE=containers`. **Anyone with the token can then start, stop, or restart any manageable container in the list.** Expand a row to act. The client asks for confirmation before stopping or restarting a service. The agent refuses to stop or restart containers started with `--rm` because Docker would delete them. Remove `RBAY_MANAGE` and restart the agent to restore read-only Docker access. Demo and portal modes remain read-only.
 
 ## Interface Language
 

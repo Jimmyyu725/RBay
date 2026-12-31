@@ -64,6 +64,8 @@ Het script bouwt ontbrekende binaries voor client en agent, maakt een eenmalig t
 
 Overige sneltoetsen: `⌘R` handmatig vernieuwen, `⇧⌘P` auto-vernieuwen pauzeren of hervatten, `⌘W` venster sluiten / afsluiten. Ontbrekende sensoren tonen `—`. Geschiedenis en verkeersstatistieken staan alleen in het geheugen van de agent en worden bij herstart gereset. Live-snelheden verversen elke ~2 seconden; opslagcapaciteit kan tot een minuut achterlopen. Tel volumes die mogelijk dezelfde schijf delen niet bij elkaar op.
 
+**Webconsole, bestanden en opslag:** Start de agent met `RBAY_WEB=1`, open `http://127.0.0.1:8791/console/` lokaal of via de SSH-tunnel en voer hetzelfde token in. Bestandstoegang staat standaard uit. Stel `RBAY_FILES_ROOT` in op het absolute pad van een bestaande, speciaal hiervoor bestemde map om bestanden te bekijken en te downloaden. Met `RBAY_FILES_WRITE=1` kan iedereen met het token ook bestanden uploaden, mappen maken, items hernoemen, naar de prullenbak verplaatsen en terugzetten, en de waarschuwingsdrempel en de vrije ruimte die gereserveerd blijft aanpassen. Docker-rechten staan hier los van.
+
 **Optioneel containerbeheer:** Controleer de Docker-context en `DOCKER_HOST`. Start de agent met zowel `RBAY_DOCKER=1` als `RBAY_MANAGE=containers`. Iedereen met het token kan dan alle beheerbare containers in de lijst starten, stoppen of herstarten. Klap een rij open voor de acties. De client vraagt om bevestiging bij stoppen of herstarten. De agent weigert containers met `--rm` te stoppen of te herstarten omdat Docker ze dan zou verwijderen. Verwijder `RBAY_MANAGE` en herstart de agent om terug te gaan naar alleen-lezen. De demo en het portaal blijven alleen-lezen.
 
 ## Interfacetaal

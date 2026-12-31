@@ -64,6 +64,8 @@ Das Skript baut fehlende Binärdateien für Client und Agent, erzeugt ein Einmal
 
 Weitere Kürzel: `⌘R` manuell aktualisieren, `⇧⌘P` Auto-Aktualisierung pausieren/fortsetzen, `⌘W` Fenster schließen / beenden. Fehlende Sensoren erscheinen als „—“. Verlaufs- und Verkehrsdaten liegen nur im Arbeitsspeicher des Agents und beginnen nach einem Neustart neu. Live-Raten aktualisieren sich etwa alle 2 Sekunden, Speicherkapazitäten können bis zu einer Minute verzögert sein. Volumes können sich dieselbe physische Platte teilen und sollten nicht addiert werden.
 
+**Webkonsole, Dateien und Speicher:** Starte den Agenten mit `RBAY_WEB=1`. Öffne `http://127.0.0.1:8791/console/` lokal oder über den SSH-Tunnel und gib dasselbe Token ein. Der Dateizugriff ist standardmäßig deaktiviert. Setze `RBAY_FILES_ROOT` auf den absoluten Pfad eines vorhandenen, eigens dafür vorgesehenen Ordners, um Dateien anzusehen und herunterzuladen. Mit `RBAY_FILES_WRITE=1` dürfen alle Personen mit dem Token Dateien hochladen, Ordner anlegen, Einträge umbenennen, in den Papierkorb verschieben und wiederherstellen sowie Warnschwelle und Speicherreserve ändern. Docker-Rechte werden separat vergeben.
+
 **Optionale Containerverwaltung:** Prüfe den Docker-Kontext und `DOCKER_HOST`. Starte den Agenten mit `RBAY_DOCKER=1` und `RBAY_MANAGE=containers`. Wer das Token hat, kann dann alle verwaltbaren Container der Liste starten, stoppen und neu starten. Klappe dazu die Zeile auf. Vor dem Stoppen oder Neustart fragt der Client nach. Der Agent verweigert das Stoppen und Neustarten von Containern mit `--rm`, da Docker sie sonst löschen würde. Entferne `RBAY_MANAGE` und starte den Agenten neu, um nur Lesezugriff zu gewähren. Demo und Portal bleiben schreibgeschützt.
 
 ## Sprache der Oberfläche

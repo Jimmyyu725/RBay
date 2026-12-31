@@ -2,16 +2,17 @@
 # Launch a temporary read-only agent for a local test. Nothing is installed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+out="${RBAY_DIST:-dist}"
 export PATH="$HOME/.cargo/bin:$PATH"
-app="dist/RBay.app/Contents/MacOS/RBay"
-server="dist/rbay-agent"
+app="$out/RBay.app/Contents/MacOS/RBay"
+server="$out/rbay-agent"
 [[ -x "$app" ]] || ./scripts/build.sh
 [[ -x "$server" ]] || ./scripts/build-agent.sh
 case "${1:-}" in
     ''|--probe) ;;
     *) echo '用法：./scripts/try-local.sh [--probe]' >&2; exit 2 ;;
 esac
-unset RBAY_SERVICES_FILE RBAY_DOCKER RBAY_MANAGE
+unset RBAY_WEB RBAY_FILES_ROOT RBAY_FILES_WRITE RBAY_SERVICES_FILE RBAY_DOCKER RBAY_MANAGE
 port="${RBAY_PORT:-8791}"
 [[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || { echo '端口无效' >&2; exit 2; }
 umask 077

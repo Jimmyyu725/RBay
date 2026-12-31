@@ -64,6 +64,10 @@ open dist/RBay.app
 
 ⌘R 手动刷新，⇧⌘P 暂停或继续，⌘W 退出。传感器缺失显示“—”。历史和流量存在采集端内存中，重启后重新积累。实时速率约每 2 秒刷新，存储容量可能延迟一分钟。不同卷可能共用一块盘，不要把显示值直接相加。
 
+**Web 控制台、文件和存储**：启动采集端时加上 `RBAY_WEB=1`，通过本机或 SSH 隧道访问 `http://127.0.0.1:8791/console/`，输入同一令牌。也可从 Mac 的「共享文件」「存储空间」或设备页打开。文件功能默认关闭；将 `RBAY_FILES_ROOT` 设成已有专用目录的绝对路径后，可只读浏览和下载。仅当需要让持有令牌的用户上传、新建目录、重命名、移入回收站、恢复文件或设置容量预警和保留空间时，才加 `RBAY_FILES_WRITE=1`。这些权限与 Docker 管理相互独立。
+
+**只想试用？** 在源码根目录运行 `./scripts/try-console.sh`，或在解压后的 Mac 包里双击 `RBay Console.command`。自定一个至少 24 位的临时令牌，等终端出现 `listening` 后打开 `http://127.0.0.1:18791/console/`，输入同一令牌。每次只开放一个新建的可写演示目录，不连接 Docker。按 Ctrl+C 停止，演示文件会保留。
+
 **可选容器管理**：在主机上启动采集端时同时设置 `RBAY_DOCKER=1` 和 `RBAY_MANAGE=containers`。请先核对 `DOCKER_HOST` 和当前 Docker 上下文。开启后，**持有令牌的人可以启动、停止和重启列表中的任意可管理容器**。在「Docker 容器」页展开一行即可操作；停止和重启会中断服务，客户端会再次确认。采集端拒绝停止或重启使用 `--rm` 的容器，避免 Docker 自动删除它。只需监控时，去掉 `RBAY_MANAGE` 并重启采集端。演示和门户模式始终只读。
 
 ## 界面语言
@@ -89,8 +93,10 @@ dist/RBay.app/Contents/MacOS/RBay --probe
 ./scripts/try-local.sh --probe
 ```
 
+`./scripts/check.sh` 还会用临时目录和本机端口测试文件和存储接口，不访问现有 NAS。安装 Playwright 和 Chrome 后，可加 `RBAY_TEST_BROWSER=1` 运行桌面与窄屏浏览器用例。Apple Silicon Mac 还可运行 `./scripts/test-vm.sh`，在不挂载宿主目录的临时 Debian 13 虚拟机中验证文件、存储和真实 Docker 操作。
+
 第一个探测读取离线演示；第二个启动真实本机采集端。连接已有采集端时先在环境变量中设置令牌，再传 `--probe --url http://127.0.0.1:8791`。探测失败退出码为 1，参数错误为 2。源码中的 [MIT 许可证](LICENSE) 适用于本项目代码，第三方依赖沿用各自许可。
 
 ## 本地打包
 
-在干净的 Git 检出目录里用 Python 3.11+ 运行 `python3 scripts/package.py`。脚本从当前提交导出不含 Git 历史的源码包；如果已构建应用和本机采集端，同时生成 Mac 压缩包。已有 `dist/rbay-agent-linux-{x86_64,aarch64}` 交叉构建文件时也会打包 Linux 版本。打包前须从同一提交重新构建所有程序，避免误用旧产物。脚本不上传任何内容。
+在干净的 Git 检出目录里用 Python 3.11+ 运行 `python3 scripts/package.py`。脚本从当前提交导出不含 Git 历史的源码包；如果已构建应用和本机采集端，同时生成 Mac 压缩包。已有 `dist/rbay-agent-linux-{x86_64,aarch64}` 交叉构建文件时也会打包 Linux 版本。打包前须从同一提交重新构建所有程序，避免误用旧产物。可在构建和打包前设置 `RBAY_DIST=dist/preview.noindex` 并导出该变量，将预览版与正式版分开。脚本不上传任何内容。

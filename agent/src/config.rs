@@ -30,6 +30,9 @@ impl Token {
 
 pub struct Config {
     pub port: u16,
+    pub web: bool,
+    pub files_root: Option<std::path::PathBuf>,
+    pub files_write: bool,
     pub token: Token,
     pub docker: bool,
     pub manage: bool,
@@ -72,11 +75,32 @@ impl Config {
             }
             Some(_) => return Err("RBAY_MANAGE must be empty or containers".into()),
         };
+        let flag = |key: &str| match lookup(key)?.as_deref() {
+            None | Some("" | "0") => Ok(false),
+            Some("1") => Ok(true),
+            _ => Err(format!("{key} must be 0 or 1")),
+        };
+        let web = flag("RBAY_WEB")?;
+        let files_write = flag("RBAY_FILES_WRITE")?;
+        let files_root =
+            lookup("RBAY_FILES_ROOT")?.filter(|p| !p.is_empty()).map(std::path::PathBuf::from);
+        if files_write && files_root.is_none() {
+            return Err("RBAY_FILES_WRITE requires RBAY_FILES_ROOT".into());
+        }
         let services = match lookup("RBAY_SERVICES_FILE")? {
             None => Value::Array(Vec::new()),
             Some(path) => load_services(&path)?,
         };
-        Ok(Self { port, token: Token::parse(token)?, docker, manage, services })
+        Ok(Self {
+            web,
+            files_root,
+            files_write,
+            port,
+            token: Token::parse(token)?,
+            docker,
+            manage,
+            services,
+        })
     }
 }
 
@@ -119,6 +143,7 @@ mod tests {
         let config = load(&[(TOKEN_VAR, GOOD)]).ok().unwrap();
         assert_eq!(config.port, 8791);
         assert!(!config.docker);
+        assert!(!config.web && !config.files_write && config.files_root.is_none());
         assert_eq!(config.services, serde_json::json!([]));
     }
 

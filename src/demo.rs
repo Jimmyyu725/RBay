@@ -70,6 +70,7 @@ fn live(t: f64) -> Live {
         sample,
         info: Host {
             manage: Vec::new(),
+            web: false,
             host: "Atlas".into(),
             kernel: "Linux · 6.12".into(),
             cores: 8,

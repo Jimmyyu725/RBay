@@ -72,6 +72,8 @@ dist/RBay.app/Contents/MacOS/RBay --lang pt-BR
 
 Atalhos extras: **⌘R** atualiza manualmente, **⇧⌘P** pausa ou retoma a atualização automática e **⌘W** encerra o app. Sensores ausentes exibem `—`. Histórico e tráfego ficam na memória do agente e recomeçam após reiniciar. Taxas ao vivo atualizam a cada ~2 s e a capacidade pode ter atraso de até um minuto. Volumes diferentes podem compartilhar o mesmo disco; não some seus valores diretamente.
 
+**Console web, arquivos e armazenamento:** Inicie o agente com `RBAY_WEB=1`, abra `http://127.0.0.1:8791/console/` localmente ou pelo túnel SSH e informe o mesmo token. O acesso aos arquivos vem desativado. Defina `RBAY_FILES_ROOT` como o caminho absoluto de uma pasta dedicada já existente para navegar e baixar arquivos em modo somente leitura. Com `RBAY_FILES_WRITE=1`, qualquer pessoa com o token também pode enviar arquivos, criar pastas, renomear itens, movê-los para a lixeira, restaurá-los e ajustar o limite de alerta e a reserva de espaço livre. As permissões do Docker são independentes.
+
 **Gerenciamento opcional de contêineres:** Confira o contexto do Docker e `DOCKER_HOST`. Inicie o agente com `RBAY_DOCKER=1` e `RBAY_MANAGE=containers`. Qualquer pessoa com o token poderá iniciar, parar e reiniciar todos os contêineres gerenciáveis da lista. Expanda uma linha para ver as ações. O cliente solicita confirmação antes de parar ou reiniciar. O agente impede a parada ou reinicialização de contêineres com `--rm` porque o Docker os removeria. Remova `RBAY_MANAGE` e reinicie o agente para voltar ao modo somente leitura. A demonstração e o portal continuam no modo somente leitura.
 
 ## Privacidade, dados e segurança

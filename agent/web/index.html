@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>RBay</title>
+  <link href="mark.svg" rel="icon">
+  <link href="ui.css" rel="stylesheet">
+  <script src="ui.js" defer></script>
+</head>
+<body>
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ico-overview" viewBox="0 0 24 24"><path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/></symbol>
+  <symbol id="ico-storage" viewBox="0 0 24 24"><path d="M2 14L5 4h14l3 10v6H2zM3 14h18M6 17h1m3 0h1"/></symbol>
+  <symbol id="ico-files" viewBox="0 0 24 24"><path d="M3 5h6l3 3h9v12H3zM3 11h18"/></symbol>
+  <symbol id="ico-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 7l1 14h12l1-14M10 10v7m4-7v7"/></symbol>
+  <symbol id="ico-containers" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M8 4l9 5"/></symbol>
+  <symbol id="ico-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h5"/></symbol>
+  <symbol id="ico-refresh" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 0 0-16 0M20 4v6h-6M4 15a8.5 8.5 0 0 0 16 0M4 20v-6h6"/></symbol>
+  <symbol id="ico-upload" viewBox="0 0 24 24"><path d="M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6"/></symbol>
+  <symbol id="ico-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="ico-logout" viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></symbol>
+</svg>
+<section id="gate">
+  <form id="login" autocomplete="off">
+    <div class="brand"><img src="mark.svg" alt="">RBay</div>
+    <h1 data-t="web_console"></h1>
+    <div class="host" id="location"></div>
+    <label><span data-t="token"></span><input type="password" id="token" required maxlength="1024" autocomplete="off" spellcheck="false"></label>
+    <button id="connect" class="primary" data-t="connect"></button>
+    <p id="login-error" class="error" role="alert"></p>
+    <p class="muted" data-t="web_session"></p>
+    <div id="choose"></div>
+  </form>
+</section>
+<section id="app" hidden>
+  <aside>
+    <div class="brand"><img src="mark.svg" alt="">RBay</div>
+    <div class="host"><span id="led"></span><strong id="host"></strong></div>
+    <nav id="nav"></nav>
+    <div id="settings"></div>
+    <button id="logout"><svg><use href="#ico-logout"></use></svg><span data-t="web_logout"></span></button>
+  </aside>
+  <main>
+    <header>
+      <h1 id="title"></h1>
+      <small id="updated"></small>
+      <button id="refresh"><svg><use href="#ico-refresh"></use></svg><span data-t="refresh"></span></button>
+    </header>
+    <div id="feedback" role="status" hidden></div>
+    <div id="page"></div>
+  </main>
+</section>
+<dialog id="prompt" aria-labelledby="question">
+  <form id="confirm">
+    <h2 id="question"></h2>
+    <p id="context"></p>
+    <input id="name" maxlength="255" autocomplete="off" spellcheck="false">
+    <div class="actions"><button type="button" data-t="cancel" id="cancel"></button><button class="primary" id="apply"></button></div>
+  </form>
+</dialog>
+<input hidden type="file" id="picker">
+<noscript>RBay requires JavaScript.</noscript>
+</body>
+</html>

@@ -426,6 +426,7 @@ impl Dashboard {
                         .min_w_0()
                         .whitespace_normal(),
                 )
+                .children(self.console_link("storage"))
                 .child(
                     button("shares")
                         .control(msg::shares())
@@ -892,6 +893,7 @@ impl Dashboard {
                 )
                 .child(pill(status, color))
                 .child(gap())
+                .children(self.console_link("overview"))
                 .child(
                     button("retry")
                         .control(msg::reconnect())
@@ -967,6 +969,27 @@ impl Dashboard {
 }
 
 impl Dashboard {
+    fn console_link(&self, page: &'static str) -> Option<Stateful<Div>> {
+        let active = self.active.as_ref()?;
+        if active.profile.portal || !self.store.live.as_ref()?.info.web {
+            return None;
+        }
+        // Only the configured endpoint and public language code enter the URL.
+        let url = format!(
+            "{}/console/?lang={}#{page}",
+            active.profile.url,
+            crate::i18n::code()
+        );
+        Some(
+            link(("console", page.len()), url)
+                .control(msg::web_console())
+                .h(px(33.))
+                .px(px(9.))
+                .child(icon("globe", 15., BLUE))
+                .child(bold(msg::web_console(), 13., BLUE))
+                .child(icon("external", 13., BLUE)),
+        )
+    }
     fn jump_to_devices(&self, cx: &Context<Self>) -> Stateful<Div> {
         button("manage-devices")
             .control(msg::manage_devices())
@@ -986,6 +1009,7 @@ impl Dashboard {
                 .h(px(65.))
                 .child(heading(msg::smb_directory()))
                 .child(gap())
+                .children(self.console_link("files"))
                 .child(self.jump_to_devices(cx)),
         );
         if shares.is_empty() {

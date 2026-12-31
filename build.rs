@@ -69,9 +69,9 @@ fn main() {
                 value
             })
             .collect();
-        if key == "local_network" {
+        if key == "local_network" || (key.starts_with("web_") && key != "web_console") {
             continue;
-        } // Supplied to macOS through InfoPlist.strings.
+        } // macOS permission text and web-only labels are packaged separately.
         if arity == 0 {
             writeln!(
                 generated,

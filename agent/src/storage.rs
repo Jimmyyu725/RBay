@@ -17,9 +17,9 @@ const INTERVAL: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Default, Serialize)]
 pub struct Space {
-    total: u64,
-    used: u64,
-    available: u64,
+    pub total: u64,
+    pub used: u64,
+    pub available: u64,
 }
 
 #[derive(Clone, Serialize)]
@@ -29,9 +29,20 @@ pub struct Item {
 }
 
 #[derive(Clone, Serialize)]
+pub struct Volume {
+    mount: String,
+    filesystem: String,
+    #[serde(flatten)]
+    space: Space,
+}
+
+#[derive(Clone, Serialize)]
 pub struct Storage {
-    checked: u64,
-    root: Space,
+    // Keep the original storage.json schema for older clients.
+    #[serde(skip)]
+    pub volumes: Vec<Volume>,
+    pub checked: u64,
+    pub root: Space,
     /// Always null: volumes can overlap, so a cross-disk sum would be wrong.
     total: Option<u64>,
     used: Option<u64>,
@@ -48,6 +59,7 @@ pub fn root_only() -> Storage {
         total: None,
         used: None,
         items: Vec::new(),
+        volumes: Vec::new(),
     }
 }
 
@@ -92,6 +104,11 @@ fn collect() -> (Storage, DiskSet) {
         if seen_space.insert(keys.space)
             && let Some(space) = space(disk.mount_point())
         {
+            storage.volumes.push(Volume {
+                mount: disk.mount_point().to_string_lossy().into_owned(),
+                filesystem: file_system.to_string(),
+                space,
+            });
             storage.items.push(Item {
                 label: disk.mount_point().to_string_lossy().into_owned(),
                 bytes: space.used,
@@ -108,6 +125,10 @@ fn collect() -> (Storage, DiskSet) {
 /// blocks that ordinary users cannot fill.
 fn space(path: &Path) -> Option<Space> {
     let stat = rustix::fs::statvfs(path).ok()?;
+    from_stat(stat)
+}
+
+pub fn from_stat(stat: rustix::fs::StatVfs) -> Option<Space> {
     (stat.f_blocks > 0).then(|| Space {
         total: stat.f_blocks.saturating_mul(stat.f_frsize),
         used: stat.f_blocks.saturating_sub(stat.f_bfree).saturating_mul(stat.f_frsize),

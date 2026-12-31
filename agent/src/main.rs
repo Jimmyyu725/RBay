@@ -1,4 +1,4 @@
-//! RBay agent: system metrics and opt-in container actions over loopback HTTP.
+//! RBay agent: metrics and opt-in workspace, console and Docker over loopback HTTP.
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 compile_error!("rbay-agent supports macOS and Linux only");
@@ -8,10 +8,13 @@ mod config;
 mod counters;
 mod docker;
 mod history;
+mod library;
 mod platform;
 mod sampler;
 mod storage;
 mod traffic;
+mod web;
+mod workspace_api;
 
 use std::net::Ipv4Addr;
 use std::process::ExitCode;
@@ -58,7 +61,15 @@ fn run(config: Config) -> Result<(), String> {
             tokio::spawn(containers.clone().poll());
         }
 
+        let workspace = config
+            .files_root
+            .as_deref()
+            .map(|root| library::Workspace::open(root, config.files_write).map(Arc::new))
+            .transpose()
+            .map_err(|e| format!("RBAY_FILES_ROOT is not a usable workspace: {e:?}"))?;
         let app = api::router(api::AppState {
+            web: config.web,
+            workspace,
             token: Arc::new(config.token),
             services: Arc::new(config.services),
             metrics,

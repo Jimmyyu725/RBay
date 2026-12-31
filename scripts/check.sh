@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
-unset RBAY_MANAGE RBAY_DOCKER RBAY_TOKEN RBAY_SERVICES_FILE
+unset RBAY_WEB RBAY_FILES_ROOT RBAY_FILES_WRITE RBAY_MANAGE RBAY_DOCKER RBAY_TOKEN RBAY_SERVICES_FILE
 check() (
     cd "$1"
     cargo fmt --all --check
@@ -11,6 +11,11 @@ check() (
 )
 python3 scripts/check-languages.py
 check agent
+cargo build --locked --manifest-path agent/Cargo.toml --bin rbay-agent
+python3 scripts/test-workspace.py
+if [[ ${RBAY_TEST_BROWSER:-0} == 1 ]]; then
+    node scripts/test-console.cjs
+fi
 if [[ $(uname -s) == Darwin ]]; then
     check .
     ./scripts/test-manage.sh
