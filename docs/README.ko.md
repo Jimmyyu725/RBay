@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · **한국어** · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay로 Mac에서 NAS의 CPU, 메모리, 디스크, 네트워크 트래픽과 Docker 컨테이너 상태를 확인하세요. Rust와 GPUI로 만든 Mac 클라이언트와 Linux 또는 macOS에서 실행되는 읽기 전용 에이전트로 구성됩니다. 클라우드 계정 없이 오프라인 데모를 사용해 볼 수 있습니다.
+RBay는 Rust로 개발한 NAS 모니터링 도구입니다. GPUI로 만든 macOS 네이티브 클라이언트에서 CPU와 메모리 사용률, 디스크 읽기 및 쓰기, 네트워크 트래픽, Docker 컨테이너 상태를 실시간으로 확인할 수 있습니다. 읽기 전용 에이전트는 Linux와 macOS에서 실행됩니다. 클라우드 계정이나 에이전트 없이도 오프라인 데모를 사용해 볼 수 있습니다.
 
 ## 시작하기
 

@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-在 Mac 上用 RBay 查看 NAS 的 CPU、記憶體、磁碟、網路與 Docker 容器狀態。用戶端使用 Rust 和 GPUI，獨立的唯讀採集器可在 Linux 或 macOS 執行。不需要雲端帳號，開啟 App 就能體驗離線示範。
+RBay 是一款以 Rust 語言編寫的 NAS 監控工具。原生 macOS 用戶端採用 GPUI，可即時查看 CPU 與記憶體使用率、磁碟讀寫、網路流量及 Docker 容器狀態。唯讀採集器支援 Linux 與 macOS。無須雲端帳號，開啟 App 即可體驗離線示範。
 
 ## 三種啟動方式
 

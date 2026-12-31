@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · **Nederlands** · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-Met RBay bekijk je op je Mac het CPU- en geheugengebruik, de schijven, het netwerkverkeer en de Docker-containers van je NAS. De client gebruikt Rust en GPUI. Een afzonderlijke agent voor Linux of macOS leest de meetwaarden uit. Voor de offline demo heb je geen cloudaccount of agent nodig.
+RBay is een in Rust geschreven hulpmiddel voor het bewaken van je NAS. De native macOS-client gebruikt GPUI en toont in realtime het CPU- en geheugengebruik, de schijfactiviteit, het netwerkverkeer en de status van Docker-containers. De agent draait op Linux of macOS en leest alleen gegevens uit. Voor de offline demo heb je geen cloudaccount of agent nodig.
 
 ## Drie manieren om te starten
 

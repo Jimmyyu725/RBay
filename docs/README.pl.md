@@ -6,7 +6,7 @@
 
 [English](README.en.md) · [简体中文](../README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · **Polski** · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-RBay pozwala na Macu sprawdzać obciążenie procesora, zużycie pamięci, stan dysków, ruch sieciowy i kontenery Docker serwera NAS. Klient korzysta z Rusta i GPUI, a agent tylko do odczytu działa w systemach Linux i macOS. Demo offline nie wymaga konta w chmurze ani instalacji agenta.
+RBay to narzędzie do monitorowania serwerów NAS napisane w języku Rust. Natywny klient macOS korzysta z GPUI i wyświetla w czasie rzeczywistym obciążenie procesora, zużycie pamięci, aktywność dysków, ruch sieciowy i stan kontenerów Docker. Agent działa w trybie tylko do odczytu w systemach Linux i macOS. Demo offline nie wymaga konta w chmurze ani instalowania agenta.
 
 ## Trzy sposoby uruchomienia
 
