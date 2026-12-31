@@ -217,7 +217,7 @@ impl Dashboard {
         }
         cx.notify();
     }
-    fn activate_device(&mut self, target: Option<Remote>, cx: &mut Context<Self>) {
+    pub(super) fn activate_device(&mut self, target: Option<Remote>, cx: &mut Context<Self>) {
         self.epoch += 1;
         self.confirmation = None;
         self.operation = None;

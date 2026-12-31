@@ -78,7 +78,7 @@ pub struct Container {
 }
 
 pub fn valid_container_id(id: &str) -> bool {
-    (12..=64).contains(&id.len()) && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 pub fn container_state(state: &str) -> &str {

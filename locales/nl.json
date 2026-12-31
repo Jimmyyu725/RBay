@@ -262,7 +262,8 @@
   "action_unknown": "Geen resultaat ontvangen. De actie is mogelijk uitgevoerd. Vernieuw om dit te controleren.",
   "action_missing": "Container niet gevonden of beheer uitgeschakeld. Vernieuw om dit te controleren.",
   "action_busy": "Er wordt al een andere actie uitgevoerd. Even geduld.",
-  "action_autoremove": "Stoppen geblokkeerd: Docker zou deze container met --rm verwijderen.",
+  "action_autoremove": "Stoppen en herstarten geblokkeerd voor --rm-containers.",
   "action_error": "Docker-fout: {0}",
-  "action_enable": "Alleen-lezen. Start de agent met RBAY_DOCKER=1 en RBAY_MANAGE=containers om beheer in te schakelen."
+  "action_enable": "Alleen-lezen. Start de agent met RBAY_DOCKER=1 en RBAY_MANAGE=containers om beheer in te schakelen.",
+  "action_stale": "Verouderde gegevens. Vernieuw voor je de container beheert."
 }

@@ -72,7 +72,7 @@ dist/RBay.app/Contents/MacOS/RBay --lang it
 
 Altre scorciatoie: **⌘R** aggiorna manualmente, **⇧⌘P** mette in pausa o riprende l’aggiornamento automatico e **⌘W** chiude l’app. I sensori assenti mostrano `—`. Cronologia e traffico restano nella memoria dell’agente e ripartono da zero al riavvio. Le velocità live si aggiornano ogni ~2 s, mentre la capacità può avere fino a un minuto di ritardo. Volumi diversi possono condividere lo stesso disco fisico: non sommare direttamente i valori mostrati.
 
-**Gestione facoltativa dei container:** Verifica il contesto Docker e `DOCKER_HOST`, quindi avvia l’agente con `RBAY_DOCKER=1` e `RBAY_MANAGE=containers`. Chiunque abbia il token potrà avviare, arrestare e riavviare qualsiasi container gestibile in elenco. Espandi una riga per vedere le azioni. Il client chiede conferma prima di arrestare o riavviare un container. L’agente rifiuta di arrestare quelli con `--rm` perché Docker li eliminerebbe. Rimuovi `RBAY_MANAGE` e riavvia l’agente per tornare alla sola lettura. Demo e portale restano in sola lettura.
+**Gestione facoltativa dei container:** Verifica il contesto Docker e `DOCKER_HOST`, quindi avvia l’agente con `RBAY_DOCKER=1` e `RBAY_MANAGE=containers`. Chiunque abbia il token potrà avviare, arrestare e riavviare qualsiasi container gestibile in elenco. Espandi una riga per vedere le azioni. Il client chiede conferma prima di arrestare o riavviare un container. L’agente rifiuta di arrestare o riavviare quelli con `--rm` perché Docker li eliminerebbe. Rimuovi `RBAY_MANAGE` e riavvia l’agente per tornare alla sola lettura. Demo e portale restano in sola lettura.
 
 ## Privacy, dati e sicurezza
 

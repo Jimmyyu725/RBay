@@ -262,7 +262,8 @@
   "action_unknown": "未收到结果，操作可能已执行，请刷新核对。",
   "action_missing": "找不到容器或管理功能未开启，请刷新核对。",
   "action_busy": "另一项操作正在进行，请稍候。",
-  "action_autoremove": "已拒绝停止：Docker 会自动删除带 --rm 的容器。",
+  "action_autoremove": "自动删除容器不允许停止或重启。",
   "action_error": "Docker 错误：{0}",
-  "action_enable": "当前只读。要开启管理，请在启动采集端时同时设置 RBAY_DOCKER=1 和 RBAY_MANAGE=containers。"
+  "action_enable": "当前只读。要开启管理，请在启动采集端时同时设置 RBAY_DOCKER=1 和 RBAY_MANAGE=containers。",
+  "action_stale": "数据已过期。请点“刷新”后再操作容器。"
 }

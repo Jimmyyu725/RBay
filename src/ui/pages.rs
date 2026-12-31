@@ -617,6 +617,22 @@ impl Dashboard {
             return Some(text(msg::action_enable(), 12.5, MUTED).whitespace_normal());
         }
         let id = c.id.as_ref()?;
+        if self.store.live_stale() {
+            // Keep the slot occupied, so the old click location cannot hit the next row.
+            return Some(
+                row()
+                    .mt(px(4.))
+                    .min_h(px(36.))
+                    .gap(px(7.))
+                    .debug_selector(|| "container-stale".to_owned())
+                    .child(icon("clock", 16., ORANGE))
+                    .child(
+                        text(msg::action_stale(), 12.5, TEXT)
+                            .flex_1()
+                            .whitespace_normal(),
+                    ),
+            );
+        }
         let actions = self.container_actions(c);
         if actions.is_empty() {
             return None;
@@ -712,14 +728,16 @@ impl Dashboard {
         .into_iter()
         .enumerate()
         {
-            filter = filter.child(tab(("filter", i), name, self.filter == i).on_click(
-                cx.listener(move |s, _, _, cx| {
-                    s.filter = i;
-                    s.expanded = None;
-                    s.confirmation = None;
-                    cx.notify()
-                }),
-            ));
+            filter = filter.child(
+                tab(("filter", i), name, self.filter == i)
+                    .debug_selector(|| format!("filter-{i}"))
+                    .on_click(cx.listener(move |s, _, _, cx| {
+                        s.filter = i;
+                        s.expanded = None;
+                        s.confirmation = None;
+                        cx.notify()
+                    })),
+            );
         }
         let mut section = panel().p(px(18.)).children(self.operation_notice()).child(
             row()
@@ -1123,3 +1141,7 @@ impl Dashboard {
         page
     }
 }
+
+#[cfg(all(test, feature = "ui-tests"))]
+#[path = "container_tests.rs"]
+mod container_tests;

@@ -262,7 +262,8 @@
   "action_unknown": "Aucun résultat reçu. L’action a peut-être été exécutée. Actualisez pour vérifier.",
   "action_missing": "Conteneur introuvable ou gestion désactivée. Actualisez pour vérifier.",
   "action_busy": "Une autre action est en cours. Veuillez patienter.",
-  "action_autoremove": "Arrêt refusé : Docker supprimerait ce conteneur lancé avec --rm.",
+  "action_autoremove": "Arrêt et redémarrage bloqués : Docker pourrait supprimer ce conteneur --rm.",
   "action_error": "Erreur Docker : {0}",
-  "action_enable": "Lecture seule. Pour activer la gestion, lancez l’agent avec RBAY_DOCKER=1 et RBAY_MANAGE=containers."
+  "action_enable": "Lecture seule. Pour activer la gestion, lancez l’agent avec RBAY_DOCKER=1 et RBAY_MANAGE=containers.",
+  "action_stale": "Données obsolètes. Actualisez avant de gérer ce conteneur."
 }

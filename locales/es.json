@@ -262,7 +262,8 @@
   "action_unknown": "No se recibió el resultado. Es posible que la acción se haya ejecutado. Actualiza para comprobarlo.",
   "action_missing": "No se encontró el contenedor o la gestión está desactivada. Actualiza para comprobarlo.",
   "action_busy": "Hay otra acción en curso. Espera un momento.",
-  "action_autoremove": "No se permite detenerlo: Docker eliminaría este contenedor con --rm.",
+  "action_autoremove": "No se pueden detener ni reiniciar contenedores con --rm.",
   "action_error": "Error de Docker: {0}",
-  "action_enable": "Solo lectura. Para gestionar contenedores, inicia el agente con RBAY_DOCKER=1 y RBAY_MANAGE=containers."
+  "action_enable": "Solo lectura. Para gestionar contenedores, inicia el agente con RBAY_DOCKER=1 y RBAY_MANAGE=containers.",
+  "action_stale": "Datos caducados. Actualiza antes de gestionar el contenedor."
 }

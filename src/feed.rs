@@ -87,19 +87,18 @@ impl Store {
         &self.status[feed as usize]
     }
 
+    pub fn live_stale(&self) -> bool {
+        self.live
+            .as_ref()
+            .is_some_and(|l| (now() - l.sample.t).abs() > 15.)
+    }
+
     pub fn problem(&self, feed: Feed) -> Option<&str> {
         if let Some(error) = &self.state(feed).error {
             return Some(error);
         }
         match feed {
-            Feed::Live
-                if self
-                    .live
-                    .as_ref()
-                    .is_some_and(|l| (now() - l.sample.t).abs() > 15.) =>
-            {
-                Some(msg::stale_live())
-            }
+            Feed::Live if self.live_stale() => Some(msg::stale_live()),
             Feed::Storage
                 if self
                     .storage
@@ -507,7 +506,7 @@ mod tests {
         assert_eq!(failure(ureq::Error::StatusCode(403)), msg::forbidden());
     }
 
-    const ID: &str = "0123456789ab";
+    const ID: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     const TEST_TOKEN: &str = "test-client-123456789abcdef";
 
     fn remote(url: &str, token: &str) -> Remote {
@@ -549,7 +548,12 @@ mod tests {
             .info
             .manage
             .push("containers".into());
-        for id in [None, Some("../bogus".into()), Some("0123456789AB".into())] {
+        for id in [
+            None,
+            Some("../bogus".into()),
+            Some("0123456789AB".into()),
+            Some("0123456789ab".into()),
+        ] {
             c.id = id;
             assert!(store.actions(Some(&server), &c, false).is_empty());
         }
@@ -649,13 +653,22 @@ mod tests {
     #[test]
     fn post_outcomes_require_a_matching_authoritative_row() {
         use ActionResult::*;
-        let running = r#"{"container":{"id":"0123456789ab","name":"a","state":"running","image":"b","status":"Up"}}"#;
+        let running = r#"{"container":{"id":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","name":"a","state":"running","image":"b","status":"Up"}}"#;
         assert_eq!(stub(200, running), Complete);
         assert_eq!(
             stub(200, &running.replace("running", "exited")),
             Current("exited".into())
         );
-        assert_eq!(stub(200, &running.replace(ID, "111111111111")), Unknown);
+        assert_eq!(
+            stub(
+                200,
+                &running.replace(
+                    ID,
+                    "1111111111111111111111111111111111111111111111111111111111111111"
+                )
+            ),
+            Unknown
+        );
         assert_eq!(stub(200, r#"{"container":null}"#), Pending);
         assert_eq!(stub(200, "bad json"), Unknown);
         assert_eq!(stub(202, r#"{"pending":true}"#), Pending);

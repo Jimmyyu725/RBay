@@ -64,7 +64,7 @@ Das Skript baut fehlende Binärdateien für Client und Agent, erzeugt ein Einmal
 
 Weitere Kürzel: `⌘R` manuell aktualisieren, `⇧⌘P` Auto-Aktualisierung pausieren/fortsetzen, `⌘W` Fenster schließen / beenden. Fehlende Sensoren erscheinen als „—“. Verlaufs- und Verkehrsdaten liegen nur im Arbeitsspeicher des Agents und beginnen nach einem Neustart neu. Live-Raten aktualisieren sich etwa alle 2 Sekunden, Speicherkapazitäten können bis zu einer Minute verzögert sein. Volumes können sich dieselbe physische Platte teilen und sollten nicht addiert werden.
 
-**Optionale Containerverwaltung:** Prüfe den Docker-Kontext und `DOCKER_HOST`. Starte den Agenten mit `RBAY_DOCKER=1` und `RBAY_MANAGE=containers`. Wer das Token hat, kann dann alle verwaltbaren Container der Liste starten, stoppen und neu starten. Klappe dazu die Zeile auf. Vor dem Stoppen oder Neustart fragt der Client nach. Der Agent verweigert das Stoppen von Containern mit `--rm`, da Docker sie sonst löschen würde. Entferne `RBAY_MANAGE` und starte den Agenten neu, um nur Lesezugriff zu gewähren. Demo und Portal bleiben schreibgeschützt.
+**Optionale Containerverwaltung:** Prüfe den Docker-Kontext und `DOCKER_HOST`. Starte den Agenten mit `RBAY_DOCKER=1` und `RBAY_MANAGE=containers`. Wer das Token hat, kann dann alle verwaltbaren Container der Liste starten, stoppen und neu starten. Klappe dazu die Zeile auf. Vor dem Stoppen oder Neustart fragt der Client nach. Der Agent verweigert das Stoppen und Neustarten von Containern mit `--rm`, da Docker sie sonst löschen würde. Entferne `RBAY_MANAGE` und starte den Agenten neu, um nur Lesezugriff zu gewähren. Demo und Portal bleiben schreibgeschützt.
 
 ## Sprache der Oberfläche
 

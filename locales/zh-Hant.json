@@ -262,7 +262,8 @@
   "action_unknown": "未收到結果，操作可能已執行，請重新整理以確認。",
   "action_missing": "找不到容器或管理功能未啟用，請重新整理以確認。",
   "action_busy": "另一項操作正在進行，請稍候。",
-  "action_autoremove": "已拒絕停止：Docker 會自動刪除帶有 --rm 的容器。",
+  "action_autoremove": "禁止停止或重新啟動自動刪除的容器。",
   "action_error": "Docker 錯誤：{0}",
-  "action_enable": "目前為唯讀。若要啟用管理，請在啟動代理程式時同時設定 RBAY_DOCKER=1 和 RBAY_MANAGE=containers。"
+  "action_enable": "目前為唯讀。若要啟用管理，請在啟動代理程式時同時設定 RBAY_DOCKER=1 和 RBAY_MANAGE=containers。",
+  "action_stale": "資料已過期。請先重新整理再操作容器。"
 }

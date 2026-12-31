@@ -67,7 +67,7 @@ Linux 上能使用 Docker 的账号基本等于拥有管理员权限，不要只
 
 确认采集端所在账号的 Docker 上下文及 `DOCKER_HOST` 指向预期引擎后，在启动采集端时同时设置 `RBAY_DOCKER=1` 和 `RBAY_MANAGE=containers`。**持有同一密钥的人将能启动、停止或重启列表内任意可管理的容器**，包括影响其他服务的容器。只需要监控时请撤掉 `RBAY_MANAGE` 并重启采集端。演示和门户模式没有这些操作。
 
-仅在管理开启时，`/metrics/live` 返回 `info.manage: ["containers"]` 和容器短 `id`。使用相同的 Bearer 认证发送无正文的 `POST /api/containers/{id}/{start|stop|restart}`。采集端只接受当前列表中精确匹配的 ID，不按名称查找，不指定停止宽限期。停止前检查 `HostConfig.AutoRemove`，拒绝停止带 `--rm` 的容器，以免 Docker 将其删除；检查失败也不停止。
+仅在管理开启时，`/metrics/live` 返回 `info.manage: ["containers"]` 和容器完整 64 位 `id`。使用相同的 Bearer 认证发送无正文的 `POST /api/containers/{id}/{start|stop|restart}`。采集端只接受当前列表中精确匹配的 ID，不按名称查找，不指定停止宽限期。执行前通过 inspect 复核完整 ID 和 `HostConfig.AutoRemove`；ID 不一致或检查失败时不执行。带 `--rm` 的容器不允许停止或重启，以免容器被自动删除。
 
 - 200：命令成功并已重读列表。`container` 是重读的记录，请核对实际状态；容器消失或重读失败时为 `null`。
 - 202：30 秒内未完成，`pending` 为 `true`。断开连接不会取消任务；任务最多执行 10 分钟。稍后刷新核对，连接异常时也不要直接重试。

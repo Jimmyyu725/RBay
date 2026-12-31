@@ -72,6 +72,7 @@ pub struct Dashboard {
     metric: Metric,
     hover: Option<f64>,
     paused: bool,
+    live_expired: bool,
     manual: bool,
     filter: usize,
     expanded: Option<String>,
@@ -101,6 +102,7 @@ impl Dashboard {
             metric: Metric::Cpu,
             hover: None,
             paused: false,
+            live_expired: false,
             manual: false,
             filter: 0,
             expanded: None,
@@ -119,6 +121,7 @@ impl Dashboard {
                     .await;
                 if this
                     .update(cx, |view, cx| {
+                        view.update_freshness(cx);
                         if !view.paused {
                             view.poll(false, cx)
                         }
@@ -131,6 +134,19 @@ impl Dashboard {
         })
         .detach();
         view
+    }
+
+    // A paused dashboard still has to revoke a stale confirmation and repaint
+    // the controls, even if no mouse event or network response arrives.
+    fn update_freshness(&mut self, cx: &mut Context<Self>) {
+        let expired = self.store.live_stale();
+        if self.live_expired != expired {
+            self.live_expired = expired;
+            if expired {
+                self.confirmation = None;
+            }
+            cx.notify();
+        }
     }
 
     fn poll(&mut self, manual: bool, cx: &mut Context<Self>) {
@@ -170,6 +186,7 @@ impl Dashboard {
                 }
                 view.store.finish(feed, result, started.elapsed());
                 if feed == Feed::Live {
+                    view.update_freshness(cx);
                     if let Some(op) = &mut view.operation {
                         op.awaiting_live = false;
                     }
@@ -216,6 +233,7 @@ impl Dashboard {
         confirmed: bool,
         cx: &mut Context<Self>,
     ) {
+        self.update_freshness(cx);
         if !self.can_request(&request) {
             return;
         }

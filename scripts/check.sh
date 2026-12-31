@@ -14,4 +14,5 @@ check agent
 if [[ $(uname -s) == Darwin ]]; then
     check .
     ./scripts/test-manage.sh
+    cargo test --locked --features ui-tests --bin rbay ui::pages::container_tests:: -- --test-threads=1
 fi

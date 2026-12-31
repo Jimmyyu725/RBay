@@ -262,7 +262,8 @@
   "action_unknown": "Keine Antwort. Die Aktion wurde möglicherweise ausgeführt. Zur Kontrolle aktualisieren.",
   "action_missing": "Container nicht gefunden oder Verwaltung deaktiviert. Bitte aktualisieren.",
   "action_busy": "Eine andere Aktion läuft. Bitte warten.",
-  "action_autoremove": "Stopp abgelehnt: Docker würde diesen Container mit --rm löschen.",
+  "action_autoremove": "Container mit --rm dürfen nicht gestoppt oder neu gestartet werden.",
   "action_error": "Docker-Fehler: {0}",
-  "action_enable": "Nur Lesezugriff. Zur Verwaltung den Agenten mit RBAY_DOCKER=1 und RBAY_MANAGE=containers starten."
+  "action_enable": "Nur Lesezugriff. Zur Verwaltung den Agenten mit RBAY_DOCKER=1 und RBAY_MANAGE=containers starten.",
+  "action_stale": "Veraltete Daten. Vor einer Aktion bitte aktualisieren."
 }

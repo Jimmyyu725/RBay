@@ -262,7 +262,8 @@
   "action_unknown": "Brak odpowiedzi. Operacja mogła zostać wykonana. Odśwież, aby sprawdzić.",
   "action_missing": "Nie znaleziono kontenera lub zarządzanie jest wyłączone. Odśwież, aby sprawdzić.",
   "action_busy": "Trwa inna operacja. Poczekaj.",
-  "action_autoremove": "Zatrzymanie zablokowane: Docker usunąłby ten kontener z opcją --rm.",
+  "action_autoremove": "Nie można zatrzymać ani ponownie uruchomić kontenerów --rm.",
   "action_error": "Błąd Dockera: {0}",
-  "action_enable": "Tylko odczyt. Aby włączyć zarządzanie, uruchom agenta z RBAY_DOCKER=1 i RBAY_MANAGE=containers."
+  "action_enable": "Tylko odczyt. Aby włączyć zarządzanie, uruchom agenta z RBAY_DOCKER=1 i RBAY_MANAGE=containers.",
+  "action_stale": "Dane są nieaktualne. Odśwież przed wykonaniem operacji."
 }

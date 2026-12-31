@@ -70,7 +70,7 @@ Missing sensors display `—`. History and traffic counters live in agent memory
 
 By default, `rbay-agent` does not read Docker. To enable container monitoring on the host, explicitly set `RBAY_DOCKER=1` when starting the agent. The agent never escalates privileges on your behalf.
 
-**Optional container management:** Check the Docker context and `DOCKER_HOST` first. Start the agent with both `RBAY_DOCKER=1` and `RBAY_MANAGE=containers`. **Anyone with the token can then start, stop, or restart any manageable container in the list.** Expand a row to act. The client asks for confirmation before stopping or restarting a service. The agent refuses to stop containers started with `--rm` because Docker would delete them. Remove `RBAY_MANAGE` and restart the agent to restore read-only access. Demo and portal modes remain read-only.
+**Optional container management:** Check the Docker context and `DOCKER_HOST` first. Start the agent with both `RBAY_DOCKER=1` and `RBAY_MANAGE=containers`. **Anyone with the token can then start, stop, or restart any manageable container in the list.** Expand a row to act. The client asks for confirmation before stopping or restarting a service. The agent refuses to stop or restart containers started with `--rm` because Docker would delete them. Remove `RBAY_MANAGE` and restart the agent to restore read-only access. Demo and portal modes remain read-only.
 
 ## Interface Language
 

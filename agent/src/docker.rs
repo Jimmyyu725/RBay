@@ -28,7 +28,7 @@ pub struct Container {
 }
 
 fn valid_id(id: &str) -> bool {
-    (12..=64).contains(&id.len()) && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn container_id<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
@@ -197,29 +197,49 @@ async fn checked(args: &[&str]) -> Result<Vec<u8>, Failure> {
 }
 
 async fn execute(action: Action, id: &str) -> Result<(), Failure> {
-    if matches!(action, Action::Stop) {
-        let flag = checked(&[
+    // Docker resolves names before short IDs. Never pass a prefix to any command,
+    // and verify the inspected identity as well as the AutoRemove flag.
+    if !valid_id(id) {
+        return Err(Failure::NotFound);
+    }
+    let output = timeout(
+        TIMEOUT,
+        checked(&[
             "inspect",
             "--type",
             "container",
             "--format",
-            "{{.HostConfig.AutoRemove}}",
+            "{{.Id}} {{.HostConfig.AutoRemove}}",
             id,
-        ])
-        .await?;
-        match flag.trim_ascii() {
-            b"true" => return Err(Failure::AutoRemove),
-            b"false" => {}
-            _ => return Err(Failure::Docker("invalid AutoRemove flag".into())),
-        }
+        ]),
+    )
+    .await
+    .map_err(|_| Failure::Docker("docker inspect timed out".into()))??;
+    let value = std::str::from_utf8(&output)
+        .ok()
+        .and_then(|s| s.trim().split_once(' '))
+        .ok_or_else(|| Failure::Docker("invalid container inspection".into()))?;
+    if value.0 != id {
+        return Err(Failure::NotFound);
     }
-    checked(&[action.verb(), id]).await?;
+    match value.1 {
+        "true" if matches!(action, Action::Stop | Action::Restart) => {
+            return Err(Failure::AutoRemove);
+        }
+        "true" | "false" => {}
+        _ => return Err(Failure::Docker("invalid AutoRemove flag".into())),
+    }
+    checked(&[action.verb(), value.0]).await?;
     Ok(())
 }
 
 async fn list(manage: bool) -> Result<Vec<Container>, String> {
     let format = if manage { MANAGE_FORMAT } else { FORMAT };
-    let child = docker(&["ps", "--all", "--format", format]).output();
+    let mut ps = docker(&["ps", "--all"]);
+    if manage {
+        ps.arg("--no-trunc");
+    }
+    let child = ps.args(["--format", format]).output();
     let output = timeout(TIMEOUT, child)
         .await
         .map_err(|_| "docker ps timed out".to_owned())?
@@ -270,6 +290,7 @@ mod tests {
             assert_eq!(rows[0].id, None);
             assert!(serde_json::to_value(&rows[0]).unwrap().get("id").is_none());
         }
+        assert!(!valid_id("0123456789ab"));
         assert!(valid_id(&"f".repeat(64)));
         assert!(!valid_id(&"f".repeat(65)));
     }

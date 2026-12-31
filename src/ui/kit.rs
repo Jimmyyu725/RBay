@@ -168,7 +168,9 @@ pub trait AccessibleControl {
 }
 impl AccessibleControl for Stateful<Div> {
     fn control(self, label: impl Into<SharedString>) -> Self {
-        self.focusable()
+        let label = label.into();
+        self.debug_selector(|| label.to_string())
+            .focusable()
             .tab_stop(true)
             // Keep keyboard focus stable during pointer activation, including live redraws.
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())

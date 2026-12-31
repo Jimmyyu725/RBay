@@ -64,7 +64,7 @@ Het script bouwt ontbrekende binaries voor client en agent, maakt een eenmalig t
 
 Overige sneltoetsen: `⌘R` handmatig vernieuwen, `⇧⌘P` auto-vernieuwen pauzeren of hervatten, `⌘W` venster sluiten / afsluiten. Ontbrekende sensoren tonen `—`. Geschiedenis en verkeersstatistieken staan alleen in het geheugen van de agent en worden bij herstart gereset. Live-snelheden verversen elke ~2 seconden; opslagcapaciteit kan tot een minuut achterlopen. Tel volumes die mogelijk dezelfde schijf delen niet bij elkaar op.
 
-**Optioneel containerbeheer:** Controleer de Docker-context en `DOCKER_HOST`. Start de agent met zowel `RBAY_DOCKER=1` als `RBAY_MANAGE=containers`. Iedereen met het token kan dan alle beheerbare containers in de lijst starten, stoppen of herstarten. Klap een rij open voor de acties. De client vraagt om bevestiging bij stoppen of herstarten. De agent weigert containers met `--rm` te stoppen omdat Docker ze dan zou verwijderen. Verwijder `RBAY_MANAGE` en herstart de agent om terug te gaan naar alleen-lezen. De demo en het portaal blijven alleen-lezen.
+**Optioneel containerbeheer:** Controleer de Docker-context en `DOCKER_HOST`. Start de agent met zowel `RBAY_DOCKER=1` als `RBAY_MANAGE=containers`. Iedereen met het token kan dan alle beheerbare containers in de lijst starten, stoppen of herstarten. Klap een rij open voor de acties. De client vraagt om bevestiging bij stoppen of herstarten. De agent weigert containers met `--rm` te stoppen of te herstarten omdat Docker ze dan zou verwijderen. Verwijder `RBAY_MANAGE` en herstart de agent om terug te gaan naar alleen-lezen. De demo en het portaal blijven alleen-lezen.
 
 ## Interfacetaal
 

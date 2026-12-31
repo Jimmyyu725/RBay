@@ -146,11 +146,17 @@ if phase == 'readonly':
     request('POST', f'/api/containers/{target}/restart', 404)
 else:
     assert info['manage'] == ['containers'] and rows['rbay-ephemeral']['id'] == target
+    assert len(target)==64
     request('POST', f'/api/containers/{target}/stop', 422)
+    request('POST', f'/api/containers/{target}/restart', 422)
 PY
 }
 
-id=$(guest "docker inspect -f '{{.Id}}' rbay-test" | cut -c1-12)
+id=$(guest "docker inspect -f '{{.Id}}' rbay-test" )
+# This second container shadows the first 12 characters of the real target's ID.
+shadow_name=${id:0:12}
+shadow=$(guest "docker run --pull=never --network none -d --name '$shadow_name' rbay:fixture /bin/busybox sleep 1200")
+shadow_time=$(guest "docker inspect -f '{{.State.StartedAt}}' '$shadow'")
 before=$(guest "docker inspect -f '{{.State.StartedAt}}' rbay-test")
 start_agent ''
 check_agent readonly "$id"
@@ -159,10 +165,10 @@ echo 'Read-only: POST 404, StartedAt unchanged'
 stop_agent
 
 start_agent containers
-ephemeral=$(guest "docker inspect -f '{{.Id}}' rbay-ephemeral" | cut -c1-12)
+ephemeral=$(guest "docker inspect -f '{{.Id}}' rbay-ephemeral" )
 check_agent manage "$ephemeral"
 [[ $(guest "docker inspect -f '{{.State.Running}}' rbay-ephemeral") == true ]]
-echo '--rm: stop 422, container still running'
+echo '--rm: stop and restart 422, container still running'
 since=$(guest 'date +%s')
 RBAY_TEST_URL="$url" RBAY_TEST_TOKEN="$token" cargo test --locked --bin rbay \
     feed::tests::manage_round_trip -- --exact --ignored --nocapture
@@ -170,3 +176,7 @@ stop_agent
 guest "sleep 1; docker events --since '$since' --until \$(date +%s) --filter container=rbay-test --format '{{.Actor.Attributes.name}} {{.Action}}'" > "$home/events"
 cat "$home/events"
 for action in stop start restart; do grep -Fxq "rbay-test $action" "$home/events"; done
+
+[[ "$shadow_time" == "$(guest "docker inspect -f '{{.State.StartedAt}}' '$shadow'")" ]]
+[[ "$(guest "docker inspect -f '{{.State.Running}}' '$shadow'")" == true ]]
+echo "Short-ID shadow untouched"

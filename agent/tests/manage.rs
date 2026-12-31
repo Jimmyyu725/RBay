@@ -10,8 +10,10 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+const ID: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const TOKEN: &str = "fixture-only-0123456789abcdef";
-const STOP: &str = "/api/containers/0123456789ab/stop";
+const STOP: &str =
+    "/api/containers/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/stop";
 const LIVE: &str = "/metrics/live";
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
@@ -143,21 +145,22 @@ fn protected_route_rejects_bad_methods_ids_and_actions_before_docker() {
     let agent = Agent::start(true, true);
     let info = agent.info();
     assert_eq!(info["manage"], json!(["containers"]));
-    assert_eq!(info["containers"][0]["id"], "0123456789ab");
+    assert_eq!(info["containers"][0]["id"], ID);
     assert!(info["containers"][3].get("id").is_none());
     let calls = agent.calls();
     agent.request("POST", STOP, "wrong", 401);
     agent.request("GET", STOP, TOKEN, 405);
     for suffix in [
-        "0123456789ab/exec",
-        "0123456789ab/STOP",
+        &format!("{ID}/exec"),
+        &format!("{ID}/STOP"),
         "--help/start",
         "rbay-test/stop",
+        "0123456789ab/stop",
         "FFFFFFFFFFFF/start",
         "0123456789a/start",
-        "0123456789abc/stop",
+        &format!("{ID}c/stop"),
         "ffffffffffff/stop",
-        "0123456789ab%20/start",
+        &format!("{ID}%20/start"),
         "invalid/stop",
     ] {
         agent.post(&format!("/api/containers/{suffix}"), 404);
@@ -169,10 +172,10 @@ fn protected_route_rejects_bad_methods_ids_and_actions_before_docker() {
 fn actions_reread_before_returning_and_keep_secrets_out_of_children_and_logs() {
     let agent = Agent::start(true, true);
     for (action, expected) in [("stop", "exited"), ("start", "running"), ("restart", "running")] {
-        let body = agent.post(&format!("/api/containers/0123456789ab/{action}"), 200);
+        let body = agent.post(&format!("/api/containers/{ID}/{action}"), 200);
         assert_eq!(body["container"]["state"], expected);
         assert_eq!(body["container"], agent.info()["containers"][0]);
-        assert!(agent.calls().contains(&format!("{action} 0123456789ab\nps --all")));
+        assert!(agent.calls().contains(&format!("{action} {ID}\nps --all")));
         assert!(agent.log().contains(&format!(
             "container=rbay-test id=0123456789ab action={action} result=ok elapsed_ms="
         )));
@@ -185,17 +188,33 @@ fn actions_reread_before_returning_and_keep_secrets_out_of_children_and_logs() {
 }
 
 #[test]
-fn stop_fails_closed_and_command_errors_have_detail() {
+fn stop_and_restart_fail_closed_and_command_errors_have_detail() {
     let agent = Agent::start(true, true);
-    agent.post("/api/containers/111111111111/stop", 422);
+    agent.post(
+        "/api/containers/1111111111111111111111111111111111111111111111111111111111111111/stop",
+        422,
+    );
+    agent.post(
+        "/api/containers/1111111111111111111111111111111111111111111111111111111111111111/restart",
+        422,
+    );
     assert_eq!(agent.info()["containers"][1]["state"], "running");
-    for marker in ["inspect.fail", "inspect.invalid"] {
+    for marker in ["inspect.fail", "inspect.invalid", "inspect.badflag"] {
         fs::write(agent.dir.join(marker), "").unwrap();
         assert!(agent.post(STOP, 500)["detail"].is_string());
+        assert!(agent.post(&STOP.replace("/stop", "/restart"), 500)["detail"].is_string());
         fs::remove_file(agent.dir.join(marker)).unwrap();
     }
-    assert!(!agent.calls().lines().any(|line| line.starts_with("stop ")));
-    let failed = agent.post("/api/containers/222222222222/start", 500);
+    assert!(
+        !agent
+            .calls()
+            .lines()
+            .any(|line| line.starts_with("stop ") || line.starts_with("restart "))
+    );
+    let failed = agent.post(
+        "/api/containers/2222222222222222222222222222222222222222222222222222222222222222/start",
+        500,
+    );
     assert_eq!(failed["detail"], "test: port already in use");
     assert_eq!(failed["error"], "docker failed");
 }
@@ -207,10 +226,23 @@ fn disconnect_does_not_unlock_or_cancel_the_job() {
     let stream = agent.send("POST", STOP, TOKEN);
     until(|| agent.dir.join("entered").exists());
     drop(stream);
-    agent.post("/api/containers/0123456789ab/restart", 409);
+    agent.post(&format!("/api/containers/{ID}/restart"), 409);
     assert_eq!(agent.info()["containers"][0]["state"], "running");
     fs::remove_file(agent.dir.join("hold")).unwrap();
     until(|| agent.info()["containers"][0]["state"] == "exited");
     assert!(!agent.calls().contains("restart"));
-    agent.post("/api/containers/0123456789ab/start", 200);
+    agent.post(&format!("/api/containers/{ID}/start"), 200);
+}
+
+#[test]
+fn refuses_id_mismatches_before_any_mutation() {
+    let agent = Agent::start(true, true);
+    fs::write(agent.dir.join("inspect.mismatch"), "").unwrap();
+    for action in ["start", "stop", "restart"] {
+        agent.post(&STOP.replace("/stop", &format!("/{action}")), 404);
+    }
+    assert!(
+        agent.calls().lines().all(|line| line.starts_with("ps ") || line.starts_with("inspect "))
+    );
+    assert_eq!(agent.info()["containers"][0]["state"], "running");
 }

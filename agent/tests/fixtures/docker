@@ -20,40 +20,51 @@ row() {
     printf '{"name":"%s","state":"%s","status":"%s","image":"busybox:test"%s}\n' "$1" "$2" "$status" "$extra"
 }
 
+normal=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+ephemeral=1111111111111111111111111111111111111111111111111111111111111111
+broken=2222222222222222222222222222222222222222222222222222222222222222
 case "$1" in
     ps)
+        full=no
+        if [ "$#" = 5 ] && [ "$3" = --no-trunc ]; then
+            full=yes
+            set -- "$1" "$2" "$4" "$5"
+        fi
         [ "$#" = 4 ] && [ "$2" = --all ] && [ "$3" = --format ] || reject
         case "$4" in
             '{"name":{{json .Names}},"state":{{json .State}},"status":{{json .Status}},"image":{{json .Image}}}') ids=no ;;
             '{"name":{{json .Names}},"state":{{json .State}},"status":{{json .Status}},"image":{{json .Image}},"id":{{json .ID}}}') ids=yes ;;
             *) reject ;;
         esac
+        [ "$ids" = "$full" ] || reject
         [ ! -e ps.fail ] || exit 1
         state=running
         if [ -f state ]; then state=$(cat state); fi
-        row rbay-test "$state" 0123456789ab
-        row rbay-ephemeral running 111111111111
-        row rbay-broken exited 222222222222
+        row rbay-test "$state" "$normal"
+        row rbay-ephemeral running "$ephemeral"
+        row rbay-broken exited "$broken"
         row rbay-no-id running invalid
         ;;
     inspect)
         [ "$#" = 6 ] && [ "$2" = --type ] && [ "$3" = container ] &&
-            [ "$4" = --format ] && [ "$5" = '{{.HostConfig.AutoRemove}}' ] || reject
+            [ "$4" = --format ] && [ "$5" = '{{.Id}} {{.HostConfig.AutoRemove}}' ] || reject
         if [ -f inspect.fail ]; then echo 'inspect failed' >&2; exit 1; fi
         if [ -f inspect.invalid ]; then echo 'unknown'; exit 0; fi
+        if [ -e inspect.mismatch ]; then echo "$ephemeral false"; exit 0; fi
+        if [ -e inspect.badflag ]; then echo "$6 unexpected"; exit 0; fi
         case "$6" in
-            0123456789ab|222222222222) echo false ;;
-            111111111111) echo true ;;
+            "$normal"|"$broken") echo "$6 false" ;;
+            "$ephemeral") echo "$6 true" ;;
             *) reject ;;
         esac
         ;;
     start|stop|restart)
         [ "$#" = 2 ] || reject
-        if [ "$2" = 222222222222 ]; then
+        if [ "$2" = "$broken" ]; then
             printf 'test: port already in use\r\n' >&2
             exit 1
         fi
-        [ "$2" = 0123456789ab ] || reject
+        [ "$2" = "$normal" ] || reject
         if [ -e hold ]; then
             touch entered
             n=0
