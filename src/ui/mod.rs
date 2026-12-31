@@ -321,6 +321,7 @@ impl Dashboard {
                     13.5,
                     color,
                 )
+                .flex_1()
                 .min_w_0()
                 .truncate()
                 .font_weight(if selected {
@@ -332,9 +333,10 @@ impl Dashboard {
             .when(page == Page::Containers, |d| {
                 d.when_some(self.store.live.as_ref(), |d, live| {
                     let count = live.info.containers.len();
-                    d.child(gap()).child(
+                    d.child(
                         bold(count.to_string(), 11., color)
-                            .px(px(6.))
+                            .flex_none()
+                            .px(px(5.))
                             .rounded(px(5.))
                             .bg(rgb(color).alpha(0.09)),
                     )
@@ -461,7 +463,7 @@ impl Dashboard {
                     ),
             )
     }
-    fn titlebar(&self, cx: &Context<Self>) -> Div {
+    fn titlebar(&self, cx: &Context<Self>, narrow: bool) -> Div {
         let label = if self.active.is_none() && !self.paused {
             msg::demo_data().into()
         } else if self.manual {
@@ -484,10 +486,14 @@ impl Dashboard {
                 row()
                     .h_full()
                     .flex_1()
-                    .gap(px(10.))
+                    .min_w_0()
+                    .when(narrow, |title| {
+                        title.flex_col().items_start().justify_center()
+                    })
+                    .when(!narrow, |title| title.gap(px(10.)))
                     .on_mouse_down(MouseButton::Left, move |event, w, _| drag(event, w))
                     .child(bold(self.page.info().0, 22., INK))
-                    .child(gap())
+                    .when(!narrow, |title| title.child(gap()))
                     .child(text(label, 12.5, MUTED).min_w_0().truncate().mr(px(6.))),
             )
             .when(
@@ -680,7 +686,7 @@ impl Render for Dashboard {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(self.titlebar(cx))
+                    .child(self.titlebar(cx, width < 1050.))
                     .child(body),
             )
     }
