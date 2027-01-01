@@ -260,6 +260,48 @@ fn console_button_requires_advertised_origin(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn site_links_require_both_flags_and_open_distinct_public_urls(cx: &mut TestAppContext) {
+    let agent = Agent::start(false);
+    let (view, cx) = open!(cx, agent);
+    click(cx, msg::shares(), 1);
+    // A web-enabled 0.5 agent has no site flag.
+    assert!(find(cx, msg::web_console()).is_some());
+    assert!(find(cx, msg::web_members()).is_none());
+    assert!(find(cx, msg::web_sharing()).is_none());
+    view.update(cx, |d, cx| {
+        d.store.live.as_mut().unwrap().info.site = true;
+        cx.notify();
+    });
+    for (label, page) in [
+        (msg::web_console(), "files"),
+        (msg::web_members(), "members"),
+        (msg::web_sharing(), "sharing"),
+    ] {
+        let bounds = find(cx, label).unwrap();
+        assert!(bounds.right() <= px(960.) && bounds.bottom() <= px(610.));
+        click(cx, label, 1);
+        assert_eq!(
+            cx.opened_url(),
+            Some(format!("{}/console/?lang=en#{page}", agent.url))
+        );
+    }
+    view.update(cx, |d, cx| {
+        d.store.live.as_mut().unwrap().info.web = false;
+        cx.notify();
+    });
+    assert!(find(cx, msg::web_members()).is_none());
+    assert!(find(cx, msg::web_sharing()).is_none());
+    view.update(cx, |d, cx| {
+        d.store.live.as_mut().unwrap().info.web = true;
+        d.active.as_mut().unwrap().profile.portal = true;
+        cx.notify();
+    });
+    assert!(find(cx, msg::web_console()).is_none());
+    assert!(find(cx, msg::web_members()).is_none());
+    assert!(find(cx, msg::web_sharing()).is_none());
+}
+
+#[gpui::test]
 fn readonly_hint_without_buttons(cx: &mut TestAppContext) {
     let agent = Agent::start(false);
     let (view, cx) = open!(cx, agent);

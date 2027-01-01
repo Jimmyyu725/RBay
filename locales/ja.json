@@ -306,5 +306,19 @@
   "web_mount": "マウント先",
   "web_filesystem": "ファイルシステム",
   "web_search": "名前で絞り込む",
-  "web_show": "表示"
+  "web_show": "表示",
+  "web_members": "メンバー",
+  "web_sharing": "ネットワーク共有",
+  "web_invite": "メンバーを追加",
+  "web_revoke": "アクセス権を取り消す",
+  "web_permission": "アクセス権",
+  "web_no_access": "アクセス不可",
+  "web_username": "ユーザー名",
+  "web_smb_user": "SMB のシステムアカウント",
+  "web_nfs_host": "NFS クライアントの IPv4",
+  "web_preview": "設定のプレビュー",
+  "web_no_export": "共有フォルダが設定されたプールはありません。",
+  "web_once": "トークンは一度しか表示されません。今すぐコピーしてください。",
+  "web_member_note": "メンバーはプールごとに許可された範囲でのみファイルを読み書きできます。変更は新しいリクエストに即時反映されます。",
+  "web_share_note": "RBay は設定ファイルを生成するだけです。内容を確認し、サーバーに手動で適用してください。SMB ではシステムアカウントを 1 つ、NFS ではプライベート IPv4 アドレスを 1 つ、ルールごとに指定します。いずれも RBay アカウントとは別です。"
 }

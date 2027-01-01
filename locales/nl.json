@@ -306,5 +306,19 @@
   "web_mount": "Koppelpunt",
   "web_filesystem": "Bestandssysteem",
   "web_search": "Filter op naam",
-  "web_show": "Tonen"
+  "web_show": "Tonen",
+  "web_members": "Leden",
+  "web_sharing": "Netwerkshares",
+  "web_invite": "Lid toevoegen",
+  "web_revoke": "Toegang intrekken",
+  "web_permission": "Toegang",
+  "web_no_access": "Geen toegang",
+  "web_username": "Gebruikersnaam",
+  "web_smb_user": "SMB-systeemaccount",
+  "web_nfs_host": "IPv4 van NFS-client",
+  "web_preview": "Configuratievoorbeeld",
+  "web_no_export": "Er is voor geen enkele pool een map ingesteld om te delen.",
+  "web_once": "Kopieer het token nu. Het wordt maar één keer weergegeven.",
+  "web_member_note": "Leden mogen bestanden alleen lezen of schrijven volgens hun rechten per pool. Wijzigingen gelden direct voor nieuwe verzoeken.",
+  "web_share_note": "RBay maakt alleen configuratiebestanden aan. Controleer ze en pas ze handmatig toe op de server. Elke regel gebruikt één SMB-systeemaccount of één privé-IPv4-adres voor NFS. Deze staan los van RBay-accounts."
 }

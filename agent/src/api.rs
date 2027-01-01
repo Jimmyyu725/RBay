@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::extract::{Path, Query, Request, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post};
@@ -17,12 +17,14 @@ use crate::config::Token;
 use crate::docker::{Action, Container, Containers, Failure, Job};
 use crate::history::{Columns, WINDOW_SECS};
 use crate::sampler::{Metrics, Sample, unix_now};
+use crate::site_api;
 use crate::storage::Storage;
 use crate::traffic::Report;
 
 #[derive(Clone)]
 pub struct AppState {
     pub web: bool,
+    pub site: Option<Arc<crate::site::Site>>,
     pub workspace: Option<Arc<crate::library::Workspace>>,
     pub token: Arc<Token>,
     pub services: Arc<Value>,
@@ -49,10 +51,13 @@ struct Info {
     manage: Option<[&'static str; 1]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     web: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    site: Option<bool>,
 }
 
 pub fn router(state: AppState) -> Router {
     let mut routes = crate::workspace_api::routes()
+        .merge(site_api::routes())
         .route("/metrics/live", get(live))
         .route("/metrics/history", get(history))
         .route("/metrics/traffic", get(traffic))
@@ -73,9 +78,12 @@ pub fn router(state: AppState) -> Router {
     if web { routes.merge(crate::web::routes()) } else { routes }
 }
 
-async fn guard(State(state): State<AppState>, request: Request, next: Next) -> Response {
-    let mut response = if authorized(request.headers(), &state.token) {
-        next.run(request).await
+async fn guard(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
+    let mut response = if let Some(identity) = site_api::identify(&state, &request) {
+        match site_api::authorize(&state, &mut request, identity) {
+            Ok(()) => next.run(request).await,
+            Err(e) => e.into_response(),
+        }
     } else {
         let mut response = error(StatusCode::UNAUTHORIZED, "unauthorized");
         response.headers_mut().insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
@@ -83,17 +91,6 @@ async fn guard(State(state): State<AppState>, request: Request, next: Next) -> R
     };
     response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
-}
-
-fn authorized(headers: &HeaderMap, token: &Token) -> bool {
-    let mut values = headers.get_all(header::AUTHORIZATION).iter();
-    let (Some(value), None) = (values.next(), values.next()) else {
-        return false;
-    };
-    match value.as_bytes().split_at_checked(7) {
-        Some((scheme, rest)) => scheme.eq_ignore_ascii_case(b"Bearer ") && token.matches(rest),
-        None => false,
-    }
 }
 
 fn error(status: StatusCode, message: &str) -> Response {
@@ -115,6 +112,7 @@ async fn live(State(state): State<AppState>) -> Json<Live> {
             cores: sample.cores.len(),
             containers,
             web: state.web.then_some(true),
+            site: (state.web && state.site.is_some()).then_some(true),
             manage: state.containers.managed().then_some(["containers"]),
         },
         sample,

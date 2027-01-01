@@ -61,6 +61,8 @@ pub struct Host {
     pub manage: Vec<String>,
     #[serde(default)]
     pub web: bool,
+    #[serde(default)]
+    pub site: bool,
 }
 
 impl Host {

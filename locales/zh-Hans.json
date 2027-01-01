@@ -306,5 +306,19 @@
   "web_mount": "挂载点",
   "web_filesystem": "文件系统",
   "web_search": "按名称筛选",
-  "web_show": "显示"
+  "web_show": "显示",
+  "web_members": "成员管理",
+  "web_sharing": "网络共享",
+  "web_invite": "添加成员",
+  "web_revoke": "撤销访问权限",
+  "web_permission": "权限",
+  "web_no_access": "无权限",
+  "web_username": "用户名",
+  "web_smb_user": "SMB 系统账号",
+  "web_nfs_host": "NFS 客户端 IPv4",
+  "web_preview": "配置预览",
+  "web_no_export": "尚未给存储池指定共享目录。",
+  "web_once": "请立即复制令牌，令牌只显示一次。",
+  "web_member_note": "成员只能按各存储池授予的权限读写文件。权限变更对新请求立即生效。",
+  "web_share_note": "RBay 只生成配置文件，请核对后在服务器上手动应用。每条 SMB 规则指定一个系统账号，每条 NFS 规则指定一个内网 IPv4 地址，两者都与 RBay 账号独立。"
 }

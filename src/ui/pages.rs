@@ -971,9 +971,16 @@ impl Dashboard {
 impl Dashboard {
     fn console_link(&self, page: &'static str) -> Option<Stateful<Div>> {
         let active = self.active.as_ref()?;
-        if active.profile.portal || !self.store.live.as_ref()?.info.web {
+        let info = &self.store.live.as_ref()?.info;
+        if active.profile.portal || active.token.is_none() || !info.web {
             return None;
         }
+        let (label, symbol) = match page {
+            "members" if info.site => (msg::web_members(), "lock"),
+            "sharing" if info.site => (msg::web_sharing(), "network"),
+            "overview" | "storage" | "files" => (msg::web_console(), "globe"),
+            _ => return None,
+        };
         // Only the configured endpoint and public language code enter the URL.
         let url = format!(
             "{}/console/?lang={}#{page}",
@@ -981,12 +988,13 @@ impl Dashboard {
             crate::i18n::code()
         );
         Some(
-            link(("console", page.len()), url)
-                .control(msg::web_console())
+            link(format!("console-{page}"), url)
+                .control(label)
+                .flex_none()
                 .h(px(33.))
                 .px(px(9.))
-                .child(icon("globe", 15., BLUE))
-                .child(bold(msg::web_console(), 13., BLUE))
+                .child(icon(symbol, 15., BLUE))
+                .child(bold(label, 13., BLUE))
                 .child(icon("external", 13., BLUE)),
         )
     }
@@ -1009,9 +1017,19 @@ impl Dashboard {
                 .h(px(65.))
                 .child(heading(msg::smb_directory()))
                 .child(gap())
-                .children(self.console_link("files"))
                 .child(self.jump_to_devices(cx)),
         );
+        if let Some(files) = self.console_link("files") {
+            view = view.child(line()).child(
+                row()
+                    .flex_wrap()
+                    .gap(px(8.))
+                    .py(px(8.))
+                    .child(files)
+                    .children(self.console_link("members"))
+                    .children(self.console_link("sharing")),
+            );
+        }
         if shares.is_empty() {
             view = view.child(line()).child(
                 col()

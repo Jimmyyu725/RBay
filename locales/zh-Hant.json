@@ -306,5 +306,19 @@
   "web_mount": "掛載點",
   "web_filesystem": "檔案系統",
   "web_search": "依名稱篩選",
-  "web_show": "顯示"
+  "web_show": "顯示",
+  "web_members": "成員管理",
+  "web_sharing": "網路共用",
+  "web_invite": "新增成員",
+  "web_revoke": "撤銷存取權",
+  "web_permission": "權限",
+  "web_no_access": "無權限",
+  "web_username": "使用者名稱",
+  "web_smb_user": "SMB 系統帳號",
+  "web_nfs_host": "NFS 用戶端 IPv4",
+  "web_preview": "預覽設定",
+  "web_no_export": "尚未為儲存池指定共用資料夾。",
+  "web_once": "請立即複製權杖，權杖只會顯示一次。",
+  "web_member_note": "成員只能依各儲存池授予的權限讀寫檔案。權限變更立即套用至新請求。",
+  "web_share_note": "RBay 只產生設定檔，請確認後在伺服器上手動套用。每條 SMB 規則指定一個系統帳號，每條 NFS 規則指定一個內網 IPv4 位址，兩者皆與 RBay 帳號無關。"
 }

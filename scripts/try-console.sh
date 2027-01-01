@@ -2,7 +2,7 @@
 # A fresh local workspace, separate from configured services and Docker.
 set -euo pipefail
 umask 077
-unset RBAY_TOKEN RBAY_FILES_ROOT RBAY_FILES_WRITE RBAY_DOCKER RBAY_MANAGE RBAY_SERVICES_FILE RBAY_WEB
+unset RBAY_SITE RBAY_TOKEN RBAY_FILES_ROOT RBAY_FILES_WRITE RBAY_DOCKER RBAY_MANAGE RBAY_SERVICES_FILE RBAY_WEB
 cd "$(dirname "$0")"
 if [[ -x ./rbay-agent ]]; then
     agent="$PWD/rbay-agent"
@@ -23,10 +23,18 @@ if ! [[ ${#RBAY_TOKEN} -ge 24 && ${#RBAY_TOKEN} -le 1024 ]]; then
     echo '令牌长度应为 24 至 1024 个字符。' >&2
     exit 2
 fi
-RBAY_FILES_ROOT=$(mktemp -d "$PWD/RBay-Demo.XXXXXXXX")
-mkdir "$RBAY_FILES_ROOT/Documents"
-printf 'RBay\n' >"$RBAY_FILES_ROOT/Documents/Hello.txt"
-printf '演示目录（退出后保留）：%s\n' "$RBAY_FILES_ROOT"
+demo=$(mktemp -d "$PWD/RBay-Demo.XXXXXXXX")
+mkdir -p "$demo"/{site,team/Documents,team/Public,archive}
+RBAY_SITE="$demo/site"
+cat >"$RBAY_SITE/pools.json" <<'JSON'
+[
+  {"id":"team","name":"Team","path":"team","writable":true,"shared":"Public"},
+  {"id":"archive","name":"Archive","path":"archive"}
+]
+JSON
+printf 'RBay\n' >"$demo/team/Documents/Hello.txt"
+printf 'RBay · Archive\n' >"$demo/archive/Archive.txt"
+printf '演示目录（退出后保留）：%s\nTeam 可读写，Archive 只读；共享配置只供预览。\n' "$demo"
 printf '看到 listening 后，打开 http://127.0.0.1:%s/console/ ，输入刚才的令牌。按 Ctrl+C 停止。\n' "$RBAY_PORT"
-export RBAY_TOKEN RBAY_FILES_ROOT RBAY_WEB=1 RBAY_FILES_WRITE=1
+export RBAY_TOKEN RBAY_SITE RBAY_WEB=1 RBAY_FILES_WRITE=1
 exec "$agent"

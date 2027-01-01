@@ -31,8 +31,10 @@ class Server:
     def __init__(self, port):
         self.port = port
 
-    def request(self, method, path, status=200, data=None, token=TOKEN):
+    def request(self, method, path, status=200, data=None, token=TOKEN, pool=None):
         headers = {} if token is None else {'Authorization':'Bearer '+token}
+        if pool is not None:
+            headers["X-RBay-Pool"] = pool
         if isinstance(data,dict):
             headers['Content-Type']='application/json'
             data=json.dumps(data)
@@ -41,7 +43,7 @@ class Server:
             conn.request(method,path,data,headers)
             r=conn.getresponse()
             body=r.read()
-            assert r.status==status, (method,path,r.status,status,body[:180])
+            assert r.status==status, (method,path,r.status,status)
             assert TOKEN.encode() not in body
             assert r.getheader('Cache-Control')=='no-store'
             if 'application/json' in r.getheader('Content-Type',''):

@@ -1,10 +1,10 @@
 #!/bin/bash
-# Real Docker, exclusively in a disposable Debian 13 VM with no host mounts.
+# Real file sharing and Docker, exclusively in a disposable Debian 13 VM with no host mounts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -sm) == "Darwin arm64" ]] || { echo "Requires macOS on Apple Silicon" >&2; exit 2; }
 export PATH="$HOME/.cargo/bin:$PATH"
-unset RBAY_WEB RBAY_FILES_ROOT RBAY_FILES_WRITE RBAY_TOKEN RBAY_DOCKER RBAY_MANAGE RBAY_SERVICES_FILE DOCKER_HOST DOCKER_CONTEXT
+unset RBAY_SITE RBAY_WEB RBAY_FILES_ROOT RBAY_FILES_WRITE RBAY_TOKEN RBAY_DOCKER RBAY_MANAGE RBAY_SERVICES_FILE DOCKER_HOST DOCKER_CONTEXT
 umask 077
 cache="$PWD/target/vm"
 mkdir -p "$cache/home"
@@ -60,12 +60,21 @@ test "$(id -u)" != 0
 unset DOCKER_HOST DOCKER_CONTEXT
 sudo -n apt-get -qq update
 sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y -qq install docker.io docker-cli busybox-static python3
+# Keep network daemons off during package setup. Start only isolated test instances.
+test ! -e /usr/sbin/policy-rc.d
+printf '#!/bin/sh\nexit 101\n' | sudo -n tee /usr/sbin/policy-rc.d >/dev/null
+sudo -n chmod 755 /usr/sbin/policy-rc.d
+sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y -qq --no-install-recommends install \
+    btrfs-progs samba smbclient nfs-kernel-server nfs-common cifs-utils
+sudo -n rm /usr/sbin/policy-rc.d
 sudo -n usermod -aG docker "$(id -un)"
 GUEST
 
 guest 'umask 077; cat > ./rbay-agent && chmod 700 ./rbay-agent' < target/linux/rbay-agent-linux-aarch64
 guest 'mkdir -p scripts agent/target/debug && ln -s "$PWD/rbay-agent" agent/target/debug/rbay-agent &&
        cat >scripts/test-workspace.py && python3 scripts/test-workspace.py' < scripts/test-workspace.py
+guest 'cat >scripts/test-site.py && python3 scripts/test-site.py' < scripts/test-site.py
+guest 'sudo -n touch /run/rbay-disposable-guest && bash -se' < scripts/test-site-vm.sh
 guest 'bash -se' <<'GUEST'
 set -o pipefail
 unset DOCKER_HOST DOCKER_CONTEXT

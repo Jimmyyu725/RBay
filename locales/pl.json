@@ -306,5 +306,19 @@
   "web_mount": "Punkt montowania",
   "web_filesystem": "System plików",
   "web_search": "Filtruj po nazwie",
-  "web_show": "Pokaż"
+  "web_show": "Pokaż",
+  "web_members": "Członkowie",
+  "web_sharing": "Udziały sieciowe",
+  "web_invite": "Dodaj członka",
+  "web_revoke": "Odbierz dostęp",
+  "web_permission": "Dostęp",
+  "web_no_access": "Brak dostępu",
+  "web_username": "Nazwa użytkownika",
+  "web_smb_user": "Konto systemowe SMB",
+  "web_nfs_host": "IPv4 klienta NFS",
+  "web_preview": "Podgląd konfiguracji",
+  "web_no_export": "W żadnej puli nie wskazano folderu do udostępniania.",
+  "web_once": "Skopiuj token teraz. Wyświetli się tylko raz.",
+  "web_member_note": "Członkowie mogą odczytywać i zapisywać pliki tylko w zakresie uprawnień nadanych dla danej puli. Zmiany obowiązują od razu przy nowych żądaniach.",
+  "web_share_note": "RBay tylko generuje pliki konfiguracyjne. Sprawdź je i zastosuj ręcznie na serwerze. Każda reguła wskazuje jedno konto systemowe dla SMB lub jeden prywatny adres IPv4 dla NFS, niezależnie od kont RBay."
 }

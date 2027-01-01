@@ -69,7 +69,10 @@ fn main() {
                 value
             })
             .collect();
-        if key == "local_network" || (key.starts_with("web_") && key != "web_console") {
+        if key == "local_network"
+            || (key.starts_with("web_")
+                && !matches!(key.as_str(), "web_console" | "web_members" | "web_sharing"))
+        {
             continue;
         } // macOS permission text and web-only labels are packaged separately.
         if arity == 0 {

@@ -33,6 +33,7 @@ pub struct Config {
     pub web: bool,
     pub files_root: Option<std::path::PathBuf>,
     pub files_write: bool,
+    pub site: Option<std::path::PathBuf>,
     pub token: Token,
     pub docker: bool,
     pub manage: bool,
@@ -84,8 +85,12 @@ impl Config {
         let files_write = flag("RBAY_FILES_WRITE")?;
         let files_root =
             lookup("RBAY_FILES_ROOT")?.filter(|p| !p.is_empty()).map(std::path::PathBuf::from);
-        if files_write && files_root.is_none() {
-            return Err("RBAY_FILES_WRITE requires RBAY_FILES_ROOT".into());
+        let site = lookup("RBAY_SITE")?.filter(|p| !p.is_empty()).map(std::path::PathBuf::from);
+        if site.is_some() && files_root.is_some() {
+            return Err("Choose either RBAY_SITE or RBAY_FILES_ROOT".into());
+        }
+        if files_write && files_root.is_none() && site.is_none() {
+            return Err("RBAY_FILES_WRITE requires RBAY_FILES_ROOT or RBAY_SITE".into());
         }
         let services = match lookup("RBAY_SERVICES_FILE")? {
             None => Value::Array(Vec::new()),
@@ -94,6 +99,7 @@ impl Config {
         Ok(Self {
             web,
             files_root,
+            site,
             files_write,
             port,
             token: Token::parse(token)?,

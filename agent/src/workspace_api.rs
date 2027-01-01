@@ -1,10 +1,11 @@
 //! All workspace routes are behind the same Bearer guard as /metrics/live.
+use crate::site_api::Selection;
 use crate::{
     api::AppState,
-    library::{Failure, MAX_UPLOAD, Policy, Result, Workspace},
+    library::{Failure, MAX_UPLOAD, Policy, Result},
 };
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     body::Body,
     extract::{DefaultBodyLimit, Query, State},
     http::{HeaderMap, StatusCode, header},
@@ -14,7 +15,7 @@ use axum::{
 use futures_util::{StreamExt, stream};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 use tokio::{
     fs::File,
     io::{AsyncReadExt, AsyncWriteExt},
@@ -44,6 +45,7 @@ impl IntoResponse for Failure {
             Forbidden => (403, "access_denied"),
             Conflict => (409, "already_exists"),
             Busy => (409, "write_busy"),
+            Stale => (409, "stale_revision"),
             NoSpace => (507, "reserved_space"),
             TooLarge => (413, "limit_exceeded"),
             Io => (500, "filesystem_error"),
@@ -68,17 +70,17 @@ struct Restore {
     id: String,
 }
 
-fn share(s: AppState) -> Result<Arc<Workspace>> {
-    s.workspace.ok_or(Failure::Missing)
-}
 async fn worker<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(f).await.map_err(|_| Failure::Io)?
 }
 
-async fn storage(State(s): State<AppState>) -> Result<Json<Value>> {
+async fn storage(
+    State(s): State<AppState>,
+    Extension(selection): Extension<Selection>,
+) -> Result<Json<Value>> {
     let disks = s.storage.lock().unwrap().clone();
     worker(move || {
-        let workspace = s.workspace.map(|w| w.summary()).transpose()?;
+        let workspace = selection.0.map(|w| w.summary()).transpose()?;
         Ok(Json(json!({
             "checked": disks.checked,
             "root": disks.root,
@@ -89,50 +91,64 @@ async fn storage(State(s): State<AppState>) -> Result<Json<Value>> {
     .await
 }
 async fn policy(
-    State(s): State<AppState>,
+    Extension(selection): Extension<Selection>,
     Json(policy): Json<Policy>,
 ) -> Result<Json<crate::library::Summary>> {
-    let ws = share(s)?;
+    let ws = selection.0.ok_or(Failure::Missing)?;
     worker(move || ws.set_policy(policy).map(Json)).await
 }
-async fn list(State(s): State<AppState>, Query(loc): Query<Location>) -> Result<Json<Value>> {
-    let ws = share(s)?;
+async fn list(
+    Extension(selection): Extension<Selection>,
+    Query(loc): Query<Location>,
+) -> Result<Json<Value>> {
+    let ws = selection.0.ok_or(Failure::Missing)?;
     worker(move || Ok(Json(json!({"path":loc.path,"entries":ws.list(&loc.path)?})))).await
 }
-async fn folder(State(s): State<AppState>, Json(loc): Json<Location>) -> Result<StatusCode> {
-    let ws = share(s)?;
+async fn folder(
+    Extension(selection): Extension<Selection>,
+    Json(loc): Json<Location>,
+) -> Result<StatusCode> {
+    let ws = selection.0.ok_or(Failure::Missing)?;
     worker(move || ws.mkdir(&loc.path)).await?;
     Ok(StatusCode::CREATED)
 }
-async fn rename(State(s): State<AppState>, Json(paths): Json<Move>) -> Result<StatusCode> {
-    let ws = share(s)?;
+async fn rename(
+    Extension(selection): Extension<Selection>,
+    Json(paths): Json<Move>,
+) -> Result<StatusCode> {
+    let ws = selection.0.ok_or(Failure::Missing)?;
     worker(move || ws.rename(&paths.from, &paths.to)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
-async fn recycled(State(s): State<AppState>) -> Result<Json<Vec<crate::library::Recycled>>> {
-    let ws = share(s)?;
+async fn recycled(
+    Extension(selection): Extension<Selection>,
+) -> Result<Json<Vec<crate::library::Recycled>>> {
+    let ws = selection.0.ok_or(Failure::Missing)?;
     worker(move || ws.recycled().map(Json)).await
 }
 async fn trash(
-    State(s): State<AppState>,
+    Extension(selection): Extension<Selection>,
     Json(loc): Json<Location>,
 ) -> Result<Json<crate::library::Recycled>> {
-    let ws = share(s)?;
+    let ws = selection.0.ok_or(Failure::Missing)?;
     worker(move || ws.recycle(&loc.path).map(Json)).await
 }
-async fn restore(State(s): State<AppState>, Json(item): Json<Restore>) -> Result<StatusCode> {
-    let ws = share(s)?;
+async fn restore(
+    Extension(selection): Extension<Selection>,
+    Json(item): Json<Restore>,
+) -> Result<StatusCode> {
+    let ws = selection.0.ok_or(Failure::Missing)?;
     worker(move || ws.restore(&item.id)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn upload(
-    State(s): State<AppState>,
+    Extension(selection): Extension<Selection>,
     Query(loc): Query<Location>,
     headers: HeaderMap,
     body: Body,
 ) -> Result<StatusCode> {
-    let ws = share(s)?;
+    let ws = selection.0.ok_or(Failure::Missing)?;
     let length = headers
         .get(header::CONTENT_LENGTH)
         .and_then(|n| n.to_str().ok()?.parse::<u64>().ok())
@@ -167,8 +183,11 @@ async fn upload(
     Ok(StatusCode::CREATED)
 }
 
-async fn download(State(s): State<AppState>, Query(loc): Query<Location>) -> Result<Response> {
-    let ws = share(s)?;
+async fn download(
+    Extension(selection): Extension<Selection>,
+    Query(loc): Query<Location>,
+) -> Result<Response> {
+    let ws = selection.0.ok_or(Failure::Missing)?;
     let (file, len) = worker(move || {
         let f = ws.download(&loc.path)?;
         let len = f.metadata()?.len();

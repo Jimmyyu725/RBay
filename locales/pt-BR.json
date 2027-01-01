@@ -306,5 +306,19 @@
   "web_mount": "Montagem",
   "web_filesystem": "Sistema de arquivos",
   "web_search": "Filtrar por nome",
-  "web_show": "Mostrar"
+  "web_show": "Mostrar",
+  "web_members": "Membros",
+  "web_sharing": "Compartilhamentos de rede",
+  "web_invite": "Adicionar membro",
+  "web_revoke": "Revogar acesso",
+  "web_permission": "Acesso",
+  "web_no_access": "Sem acesso",
+  "web_username": "Nome de usuário",
+  "web_smb_user": "Conta do sistema para SMB",
+  "web_nfs_host": "IPv4 do cliente NFS",
+  "web_preview": "Prévia da configuração",
+  "web_no_export": "Nenhum pool tem uma pasta configurada para compartilhamento.",
+  "web_once": "Copie o token agora. Ele só será exibido uma vez.",
+  "web_member_note": "Os membros só podem ler ou gravar arquivos conforme as permissões de cada pool. As alterações se aplicam imediatamente às novas solicitações.",
+  "web_share_note": "O RBay apenas gera arquivos de configuração. Revise-os e aplique-os manualmente no servidor. Cada regra usa uma conta do sistema para SMB ou um único endereço IPv4 privado para NFS, independentemente das contas do RBay."
 }

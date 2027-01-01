@@ -16,6 +16,8 @@
   <symbol id="ico-files" viewBox="0 0 24 24"><path d="M3 5h6l3 3h9v12H3zM3 11h18"/></symbol>
   <symbol id="ico-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 7l1 14h12l1-14M10 10v7m4-7v7"/></symbol>
   <symbol id="ico-containers" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M8 4l9 5"/></symbol>
+  <symbol id="ico-members" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-2a5 5 0 0 1 5-4h4a5 5 0 0 1 5 4v2M16 5a3.5 3.5 0 0 1 0 7m3 3a4 4 0 0 1 3 4v1"/></symbol>
+  <symbol id="ico-sharing" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="8" height="6" rx="1"/><rect x="14" y="16" width="8" height="6" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></symbol>
   <symbol id="ico-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h5"/></symbol>
   <symbol id="ico-refresh" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 0 0-16 0M20 4v6h-6M4 15a8.5 8.5 0 0 0 16 0M4 20v-6h6"/></symbol>
   <symbol id="ico-upload" viewBox="0 0 24 24"><path d="M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6"/></symbol>
@@ -52,6 +54,11 @@
     <div id="page"></div>
   </main>
 </section>
+<dialog id="invitation" aria-labelledby="once">
+  <h2 id="once" data-t="web_once"></h2>
+  <label><span data-t="token"></span><input id="issued" readonly autocomplete="off" spellcheck="false"></label>
+  <button type="button" class="primary" id="dismiss" data-t="web_done"></button>
+</dialog>
 <dialog id="prompt" aria-labelledby="question">
   <form id="confirm">
     <h2 id="question"></h2>

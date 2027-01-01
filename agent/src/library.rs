@@ -26,6 +26,7 @@ pub enum Failure {
     NoSpace,
     TooLarge,
     Busy,
+    Stale,
     Io,
 }
 pub type Result<T> = std::result::Result<T, Failure>;
@@ -127,7 +128,7 @@ fn check_path(path: &str) -> Result<()> {
     Ok(())
 }
 
-fn unique() -> Result<String> {
+pub(crate) fn unique() -> Result<String> {
     let mut data = [0u8; 16];
     getrandom::fill(&mut data).map_err(|_| Failure::Io)?;
     Ok(format!("{:032x}", u128::from_le_bytes(data)))
@@ -171,7 +172,7 @@ fn metadata(parent: &File, name: &str) -> Result<Entry> {
     })
 }
 
-fn regular(parent: &File, name: &str) -> Result<File> {
+pub(crate) fn regular(parent: &File, name: &str) -> Result<File> {
     if metadata(parent, name)?.directory {
         return Err(Failure::Invalid);
     }
@@ -221,7 +222,8 @@ fn move_new(parent: &File, from: &str, out: &File, to: &str) -> Result<()> {
 
 pub struct Workspace {
     root: File,
-    writable: bool,
+    pub(crate) writable: bool,
+    exported: Option<File>,
     policy: Mutex<Policy>,
     // One mutation at a time, including uploads and policy updates.
     writer: Arc<Semaphore>,
@@ -253,7 +255,47 @@ impl Workspace {
                 Err(Failure::Missing) => Policy::default(),
                 Err(err) => return Err(err),
             };
-        Ok(Self { root, writable, policy: Mutex::new(policy), writer: Arc::new(Semaphore::new(1)) })
+        Ok(Self {
+            root,
+            writable,
+            exported: None,
+            policy: Mutex::new(policy),
+            writer: Arc::new(Semaphore::new(1)),
+        })
+    }
+    // Keep an open handle to the single publishable child, and protect
+    // that directory itself even on case-insensitive file systems.
+    pub fn pin_export(&mut self, name: &str) -> Result<()> {
+        component(name)?;
+        self.exported = Some(folder(&self.root, name)?);
+        Ok(())
+    }
+    pub fn matches(&self, root: &Path, child: Option<&str>) -> Result<()> {
+        let same = |left: &File, right: &Path| -> Result<()> {
+            let a = fs::fstat(left)?;
+            let b = fs::lstat(right)?;
+            if (a.st_dev, a.st_ino) != (b.st_dev, b.st_ino) {
+                return Err(Failure::Forbidden);
+            }
+            Ok(())
+        };
+        same(&self.root, root)?;
+        if let (Some(dir), Some(name)) = (&self.exported, child) {
+            same(dir, &root.join(name))?;
+        }
+        Ok(())
+    }
+    fn movable(&self, parent: &File, name: &str) -> Result<()> {
+        if metadata(parent, name)?.directory
+            && let Some(pin) = &self.exported
+        {
+            let a = fs::fstat(pin)?;
+            let b = fs::statat(parent, name, AtFlags::SYMLINK_NOFOLLOW)?;
+            if (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino) {
+                return Err(Failure::Forbidden);
+            }
+        }
+        Ok(())
     }
     pub fn summary(&self) -> Result<Summary> {
         let space = storage::from_stat(fs::fstatvfs(&self.root)?).ok_or(Failure::Io)?;
@@ -336,7 +378,7 @@ impl Workspace {
         let _permit = self.write()?;
         let (parent, name) = self.split(src)?;
         let (dest, to) = self.split(dst)?;
-        metadata(&parent, name)?;
+        self.movable(&parent, name)?;
         move_new(&parent, name, &dest, to)
     }
     pub fn upload(&self, path: &str, bytes: u64) -> Result<(Pending, File)> {
@@ -351,12 +393,16 @@ impl Workspace {
             Err(e) => return Err(e.into()),
         }
         self.ensure_free(bytes)?;
-        Pending::create(dir, name.to_owned(), Some(permit))
+        // Never stage an incomplete upload inside an SMB/NFS export.
+        let (mut pending, file) =
+            Pending::create(self.root.try_clone()?, name.to_owned(), Some(permit))?;
+        pending.destination = Some(dir);
+        Ok((pending, file))
     }
     pub fn recycle(&self, path: &str) -> Result<Recycled> {
         let _permit = self.write()?;
         let (dir, name) = self.split(path)?;
-        metadata(&dir, name)?;
+        self.movable(&dir, name)?;
         let trash = create_private(&create_private(&self.root, PRIVATE)?, "trash")?;
         let id = unique()?;
         let info = Recycled {
@@ -421,7 +467,7 @@ fn cleanup_slot(trash: &File, id: &str, slot: &File) {
     let _ = fs::unlinkat(slot, "item.json", AtFlags::empty());
     let _ = fs::unlinkat(trash, id, AtFlags::REMOVEDIR);
 }
-fn new_file(dir: &File, name: &str) -> Result<File> {
+pub(crate) fn new_file(dir: &File, name: &str) -> Result<File> {
     Ok(File::from(fs::openat(
         dir,
         name,
@@ -433,6 +479,7 @@ fn new_file(dir: &File, name: &str) -> Result<File> {
 /// Uploads are invisible until the final no-replace rename. Cancellation drops the staging file.
 pub struct Pending {
     dir: File,
+    destination: Option<File>,
     temp: String,
     name: String,
     _permit: Option<OwnedSemaphorePermit>,
@@ -445,11 +492,16 @@ impl Pending {
     ) -> Result<(Self, File)> {
         let temp = format!(".rbay-{}.part", unique()?);
         let file = new_file(&dir, &temp)?;
-        Ok((Self { dir, temp, name, _permit: permit }, file))
+        Ok((Self { dir, destination: None, temp, name, _permit: permit }, file))
     }
     pub fn finish(mut self, workspace: &Workspace) -> Result<()> {
         workspace.ensure_free(0)?;
-        move_new(&self.dir, &self.temp, &self.dir, &self.name)?;
+        move_new(
+            &self.dir,
+            &self.temp,
+            self.destination.as_ref().unwrap_or(&self.dir),
+            &self.name,
+        )?;
         self.temp.clear();
         Ok(())
     }

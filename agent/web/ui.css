@@ -127,3 +127,21 @@ hr{border:none;background:var(--line);height:1px;margin:16px 0}
 .entry .meta{font-size:12px;color:var(--muted)}
 #feedback{overflow-wrap:anywhere}
 :disabled{cursor:not-allowed}
+.poolbar,.grant{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.poolbar{padding:15px 20px}
+.poolbar svg,.card.selected .flat{color:var(--accent)}
+.card.selected{border-color:#edaf8a;box-shadow:inset 3px 0 #bf4a20}
+.poolbar select,.policy select,.grant select{max-width:100%;min-height:39px}
+.poolbar .line{min-width:0}
+.poolbar select{max-width:min(360px,65vw)}
+.policy select{width:100%}
+.grant,.config{border-top:1px solid var(--line);padding-top:15px;margin-top:15px}
+.grant strong,.grant .details{flex:1;min-width:110px}
+.grant small{display:block}
+.config summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.config pre{font-size:12px;padding:16px;background:#f3f6fa;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.notice{font-size:14px;color:var(--muted);line-height:1.65;margin-top:8px}
+#invitation label{margin:20px 0}
+#invitation input{font:13px ui-monospace,monospace}
+#invitation button{width:100%}
+@media(max-width:540px){.grant strong{flex-basis:100%}.grant select{flex:1}.poolbar{padding:13px}}

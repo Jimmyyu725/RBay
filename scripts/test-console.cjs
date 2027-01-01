@@ -21,14 +21,14 @@ const secret=randomBytes(32).toString('hex');
 const audit=process.env.RBAY_TEST_ARTIFACTS;
 if (audit) fs.mkdirSync(audit,{recursive:true});
 
-async function start(write){
+async function start(write,site=null){
   const socket=createServer().listen(0,'127.0.0.1');
   await once(socket,'listening');
   const port=socket.address().port;
   socket.close();await once(socket,'close');
   const child=spawn(path.join(root,'agent/target/debug/rbay-agent'),[],{
     env:{PATH:fixture+':/usr/bin:/bin',RBAY_TOKEN:secret,RBAY_WEB:'1',RBAY_PORT:String(port),
-         RBAY_FILES_ROOT:share,RBAY_FILES_WRITE:write?'1':'0',RBAY_DOCKER:'1',
+         ...(site?{RBAY_SITE:site}:{RBAY_FILES_ROOT:share}),RBAY_FILES_WRITE:write?'1':'0',RBAY_DOCKER:'1',
          RBAY_MANAGE:write?'containers':'',RBAY_FIXTURE:work},stdio:['ignore','ignore','pipe']
   });
   let logs='';
@@ -153,12 +153,123 @@ async function exercise(browser,write){
   }
 }
 
+async function exerciseSite(browser) {
+  const site=path.join(work,'site');
+  const team=path.join(work,'team');
+  fs.mkdirSync(site,{mode:0o700});
+  fs.mkdirSync(path.join(team,'Public'),{recursive:true});
+  fs.mkdirSync(path.join(work,'archive'));
+  fs.writeFileSync(path.join(work,'archive','archived.txt'),'old');
+  fs.writeFileSync(path.join(team,'team.txt'),'sample');
+  fs.writeFileSync(path.join(site,'pools.json'),JSON.stringify([
+    {id:'team',name:'Team',path:'team',shared:'Public',writable:true},
+    {id:'archive',name:'Archive',path:'archive'}
+  ]));
+  const server=await start(true,site);
+  const context=await browser.newContext({viewport:{width:1200,height:860}});
+  try {
+    const errors=[];
+    const button=(scope,label)=>scope.getByRole('button',{name:label,exact:true});
+    async function open(token) {
+      const page=await context.newPage();
+      page.setDefaultTimeout(8000);
+      page.on('pageerror',e=>errors.push(e.name));
+      page.on('request',req=>assert(!req.url().includes(token)));
+      await page.goto(server.url+'/console/?lang=en#files');
+      await page.locator('#choose select').waitFor();
+      await page.locator('#token').fill(token);
+      await page.locator('#connect').click();
+      await page.locator('#pool').waitFor();
+      return page;
+    }
+    const page=await open(secret);
+    const screen=async name=>{if(audit)await page.screenshot({path:path.join(audit,name+'.png'),fullPage:true})};
+    const nav=async id=>page.locator('[data-page="'+id+'"]').click();
+    const confirm=async()=>{
+      await page.locator('#apply').click();
+      await page.locator('#feedback').getByText('Done').waitFor();
+    };
+    await page.locator('.entry').getByText('team.txt').waitFor();
+    await page.locator('#pool').selectOption('archive');
+    await page.locator('.entry').getByText('archived.txt').waitFor();
+    assert.equal(await button(page,'Upload').count(),0);
+    await nav('storage');
+    await page.locator('#pool').waitFor();
+    assert(await page.locator('.policy input').first().isDisabled());
+    await page.locator('#pool').selectOption('team');
+    await button(page,'Save changes').waitFor();
+    await screen('pools');
+    await nav('members');
+    await page.locator('form.policy input').fill('sam');
+    await button(page,'Add member').click();
+    await page.locator('#apply').click();
+    await page.locator('#invitation').waitFor();
+    const issued=await page.locator('#issued').inputValue();
+    assert(/^rb_[a-f0-9]{64}$/.test(issued));
+    await page.locator('#dismiss').click();
+    await page.locator('[data-member="sam"]').waitFor();
+    assert((await page.locator('#issued').inputValue())==='');
+    assert(!fs.readFileSync(path.join(site,'access.json'),'utf8').includes(issued));
+    await screen('members');
+    const member=await open(issued);
+    assert.equal(await member.locator('#nav button').count(),2);
+    assert.equal(await member.locator('#pool option').count(),1);
+    assert.equal(await button(member,'Upload').count(),0);
+    const grant=page.locator('.grant').filter({hasText:'Team'});
+    await grant.locator('select').selectOption('write');
+    await button(grant,'Save changes').click();
+    await confirm();
+    await member.locator('#refresh').click();
+    await button(member,'Upload').waitFor();
+    await member.locator('#picker').setInputFiles({name:'member.txt',mimeType:'text/plain',buffer:Buffer.from('member')});
+    await member.locator('.entries').getByText('member.txt').waitFor();
+    assert(fs.existsSync(path.join(team,'member.txt')));
+    await button(page,'Revoke access').click();
+    await confirm();
+    await member.locator('#refresh').click();
+    await member.locator('#gate').waitFor();
+    assert.equal(await member.locator('#token').inputValue(),'');
+    await nav('sharing');
+    for (const [protocol,subject] of [['smb','writer'],['nfs','192.168.1.10']]) {
+      const panel=page.locator('[data-protocol="'+protocol+'"]');
+      await panel.locator('input').fill(subject);
+      await button(panel,'Save changes').click();
+      await confirm();
+      await panel.locator('.grant').getByText(subject).waitFor();
+      await panel.locator('summary').click();
+      const download=page.waitForEvent('download');
+      await button(panel,'Download').click();
+      const value=fs.readFileSync(await (await download).path(),'utf8');
+      assert(value.includes(subject) && value.includes('Public') && !value.includes(issued));
+    }
+    await screen('shares');
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('#settings select').selectOption('zh-Hans');
+    await page.locator('[data-protocol="nfs"] summary').waitFor();
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await screen('shares-mobile');
+    await page.locator('#settings select').selectOption('en');
+    const nfs=page.locator('[data-protocol="nfs"]');
+    await button(nfs,'Remove').click();
+    await confirm();
+    assert.equal(await nfs.locator('.grant').count(),0);
+    await page.locator('#logout').click();
+    assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+    assert.deepEqual(errors,[]);
+    console.log('Browser: multi-pool switch, invitation, member upload, live revocation and SMB/NFS downloads OK');
+  } finally {
+    await context.close();
+    await server.stop();
+  }
+}
+
 (async()=>{
   let browser;
   try{
     browser=await chromium.launch({headless:true,channel:process.env.RBAY_BROWSER_CHANNEL||'chrome'});
     await exercise(browser,true);
     await exercise(browser,false);
+    await exerciseSite(browser);
   }finally{
     await browser?.close();
     fs.rmSync(work,{force:true,recursive:true});

@@ -11,6 +11,8 @@ mod history;
 mod library;
 mod platform;
 mod sampler;
+mod site;
+mod site_api;
 mod storage;
 mod traffic;
 mod web;
@@ -67,7 +69,14 @@ fn run(config: Config) -> Result<(), String> {
             .map(|root| library::Workspace::open(root, config.files_write).map(Arc::new))
             .transpose()
             .map_err(|e| format!("RBAY_FILES_ROOT is not a usable workspace: {e:?}"))?;
+        let site = config
+            .site
+            .as_deref()
+            .map(|path| site::Site::open(path, config.files_write).map(Arc::new))
+            .transpose()
+            .map_err(|e| format!("RBAY_SITE: {e}"))?;
         let app = api::router(api::AppState {
+            site,
             web: config.web,
             workspace,
             token: Arc::new(config.token),

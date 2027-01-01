@@ -71,6 +71,7 @@ fn live(t: f64) -> Live {
         info: Host {
             manage: Vec::new(),
             web: false,
+            site: false,
             host: "Atlas".into(),
             kernel: "Linux · 6.12".into(),
             cores: 8,
