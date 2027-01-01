@@ -1,0 +1,449 @@
+#!/bin/bash
+# RBay host lifecycle. Keep installation independent of a running agent.
+set -euo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+if [[ ${RBAY_ROOT+x} ]]; then
+    [[ $RBAY_ROOT == /* && -d $RBAY_ROOT && ! -L ${RBAY_ROOT%/} ]] || { echo 'Invalid RBAY_ROOT' >&2; exit 2; }
+    root=$(cd -- "$RBAY_ROOT" && pwd -P)
+    [[ $root != / && ! $root -ef / && $root == "${RBAY_ROOT%/}" ]] || { echo 'RBAY_ROOT must be a canonical, non-root directory' >&2; exit 2; }
+    export TMPDIR="$root"
+else
+    [[ $EUID == 0 && $(uname -s) == Linux ]] || { echo 'Run as root on Linux or specify an offline RBAY_ROOT' >&2; exit 2; }
+fi
+case "${1:-}" in
+    install|upgrade) [[ $# == 3 ]] || { echo 'Expected BINARY SHA256' >&2; exit 2; } ;;
+    restore) [[ $# == 2 ]] || { echo 'Expected backup ID' >&2; exit 2; } ;;
+    rollback|status|backup|prepare) [[ $# == 1 ]] || exit 2 ;;
+    *) echo 'Usage: rbayctl {install|upgrade} BINARY SHA256 | rollback | status | backup | restore ID' >&2; exit 2 ;;
+esac
+# Isolated Python stdlib: no imports from the current directory or user site.
+exec /usr/bin/python3 -IB - "$0" "$@" <<'PY'
+import fcntl
+import grp
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import platform
+import pwd
+import re
+import secrets
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+SELF = Path(sys.argv[1]).resolve(strict=True)
+CMD, *ARGS = sys.argv[2:]
+LIVE = 'RBAY_ROOT' not in os.environ
+ROOT = Path('/') if LIVE else Path(os.environ['RBAY_ROOT'])
+APP = ROOT / 'opt/rbay'
+CONFIG = ROOT / 'etc/rbay'
+ENV = CONFIG / 'agent.env'
+HOME = ROOT / 'var/lib/rbay'
+SITE = HOME / 'site'
+DATA = HOME / 'data'
+UNITS = ROOT / 'etc/systemd/system'
+SERVICE = 'rbay-agent.service'
+INIT = 'rbay-init.service'
+TOOL = ROOT / 'usr/local/sbin/rbayctl'
+PENDING = APP / 'pending'
+FILES = ('pools.json', 'access.json')
+MAX = 256 * 1024
+
+
+class Error(Exception):
+    pass
+
+
+def require(ok, message):
+    if not ok:
+        raise Error(message)
+
+
+def exists(path):
+    return os.path.lexists(str(path))
+
+
+def directory(path, mode=0o755, create=True):
+    """Only descend through real, administrator-controlled directories."""
+    parent = ROOT
+    for part in path.relative_to(ROOT).parts:
+        parent /= part
+        if create and not exists(parent):
+            parent.mkdir()
+            parent.chmod(mode if path == parent else 0o755)
+        entry = parent.lstat()
+        require(stat.S_ISDIR(entry.st_mode) and entry.st_uid == os.geteuid()
+                and not entry.st_mode & 0o022, 'Unsafe directory: ' + str(parent))
+    if mode == 0o700:
+        require(not path.stat().st_mode & 0o077, 'Private directory required: ' + str(path))
+    return path
+
+
+def read(path, limit=MAX, private=False):
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as f:
+        meta = os.fstat(f.fileno())
+        require(stat.S_ISREG(meta.st_mode) and meta.st_nlink == 1, 'Expected a regular file: ' + path.name)
+        if private:
+            require(meta.st_uid == os.geteuid() and not meta.st_mode & 0o077,
+                    'Private file required: ' + path.name)
+        data = f.read(limit + 1)
+        require(len(data) <= limit, 'File too large: ' + path.name)
+        return data
+
+
+def sync_dir(parent):
+    fd = os.open(parent, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def atomic(path, data, mode=0o600, account=None):
+    """Stage beside the destination and leave the previous file intact on error."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.rbay-')
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            f.write(data)
+            f.flush()
+            if account:
+                os.fchown(fd, account.pw_uid, account.pw_gid)
+            os.fchmod(fd, mode)
+            os.fsync(fd)
+        os.replace(tmp, path)
+        sync_dir(path.parent)
+    finally:
+        if exists(tmp):
+            os.unlink(tmp)
+
+
+def link(path, target):
+    tmp = path.with_name('.rbay-' + secrets.token_hex(12))
+    os.symlink(target, tmp)
+    try:
+        os.replace(tmp, path)
+        sync_dir(path.parent)
+    finally:
+        if exists(tmp):
+            tmp.unlink()
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def identifier(text):
+    require(re.fullmatch('[0-9a-f]{64}', text), 'Expected a SHA-256 identifier')
+    return text
+
+
+def verify(data, expected):
+    require(digest(data) == identifier(expected), 'SHA-256 mismatch')
+    require(data[:6] == b'\x7fELF\x02\x01' and len(data) >= 64, 'Not a Linux ELF64 binary')
+    arch = int.from_bytes(data[18:20], 'little')
+    require(arch in (62, 183), 'Unsupported agent architecture')
+    if LIVE:
+        require(arch == {'x86_64': 62, 'aarch64': 183}.get(platform.machine()), 'Wrong agent architecture')
+    elif exists(ROOT / 'usr/bin/env'):
+        # Never execute a binary from an offline installation root.
+        directory(ROOT / 'usr/bin', create=False)
+        header = read(ROOT / 'usr/bin/env', 4 * 1024 * 1024)
+        require(header[:4] == b'\x7fELF' and header[18:20] == data[18:20], 'Wrong image architecture')
+
+
+def release(sha):
+    return APP / 'releases' / identifier(sha) / 'rbay-agent'
+
+
+def verified(sha):
+    path = release(sha)
+    directory(path.parent, create=False)
+    verify(read(path, 128 * 1024 * 1024), sha)
+    require(path.stat().st_mode & 0o111, 'Agent is not executable')
+
+
+def stage(data, sha):
+    dest = release(sha)
+    directory(dest.parent)
+    if not exists(dest):
+        atomic(dest, data, 0o755)
+    verified(sha)
+
+
+def selected(name):
+    p = APP / name
+    if not exists(p):
+        return None
+    target = os.readlink(p)
+    require(re.fullmatch('releases/[0-9a-f]{64}', target), 'Unexpected release link')
+    return target.split('/')[1]
+
+
+def point(name, sha):
+    link(APP / name, 'releases/' + identifier(sha))
+
+
+def system(*args, check=True):
+    require(LIVE, 'No service operations in an offline image')
+    return subprocess.run(['/usr/bin/systemctl', '--no-pager', *args], check=check,
+                          stdout=subprocess.PIPE, timeout=90, text=True).stdout.strip()
+
+
+def token():
+    match = re.fullmatch(rb'RBAY_TOKEN=([a-f0-9]{64})\n', read(ENV, 1024, True))
+    require(match, 'Invalid administrator environment file')
+    return match.group(1).decode()
+
+
+def probe(sha):
+    pid = system('show', '--property=MainPID', '--value', SERVICE)
+    require(pid.isdigit() and int(pid) > 1, 'Agent has no main process')
+    proc = Path('/proc') / pid
+    require((proc / 'exe').samefile(release(sha)) and proc.stat().st_uid == user().pw_uid,
+            'Wrong service process')
+    key = token()
+    for uri in ('/console/', '/api/session'):
+        connection = http.client.HTTPConnection('127.0.0.1', 8791, timeout=2)
+        try:
+            connection.request('GET', uri, headers={'Authorization': 'Bearer ' + key})
+            response = connection.getresponse()
+            body = response.read(512 * 1024)
+            require(response.status == 200, 'Agent HTTP health check failed')
+            if uri == '/api/session':
+                data = json.loads(body)
+                require(data['admin'] and data['site'] and data['pools'], 'Site health check failed')
+            else:
+                require(b'ui.js' in body, 'Web console unavailable')
+        finally:
+            connection.close()
+    return pid
+
+
+def healthy(sha):
+    until = time.monotonic() + 16
+    previous = None
+    while time.monotonic() < until:
+        try:
+            pid = probe(sha)
+            if pid == previous:
+                return
+            previous = pid
+        except (OSError, Error, ValueError, KeyError, TypeError, http.client.HTTPException):
+            previous = None
+        time.sleep(0.3)
+    raise Error('Agent did not become healthy')
+
+
+def restart(sha):
+    if LIVE:
+        system('reset-failed', SERVICE, check=False)
+        system('restart', SERVICE)
+        healthy(sha)
+
+
+def user():
+    account = pwd.getpwnam('rbay')
+    require(0 < account.pw_uid < 1000 and 0 < account.pw_gid < 1000
+            and account.pw_shell == '/usr/sbin/nologin' and account.pw_dir == str(HOME)
+            and grp.getgrgid(account.pw_gid).gr_name == 'rbay', 'Unexpected rbay system account')
+    return account
+
+
+def user_dir(path, account, create):
+    if create and not exists(path):
+        path.mkdir(mode=0o700)
+        os.chown(path, account.pw_uid, account.pw_gid, follow_symlinks=False)
+    m = path.lstat()
+    require(stat.S_ISDIR(m.st_mode) and m.st_uid == account.pw_uid
+            and not m.st_mode & 0o077, 'Private service directory required: ' + str(path))
+
+
+def prepare():
+    """Idempotent boot step, before systemd starts the unprivileged agent."""
+    require(LIVE, 'Refusing to generate credentials in an offline image')
+    directory(CONFIG, 0o700, create=False)
+    directory(HOME)
+    if exists(PENDING):
+        old = identifier(read(PENDING, 64, True).decode())
+        verified(old)
+        point('current', old)
+        PENDING.unlink()
+        sync_dir(APP)
+    first = not exists(ENV)
+    try:
+        pwd.getpwnam('rbay')
+    except KeyError:
+        require(first, 'Missing account; review ownership before repair')
+        subprocess.run(['/usr/sbin/useradd', '--system', '--user-group', '--no-create-home',
+                        '--home-dir', str(HOME), '--shell', '/usr/sbin/nologin', 'rbay'], check=True)
+    account = user()
+    user_dir(SITE, account, first)
+    user_dir(DATA, account, first)
+    if first:
+        if not exists(DATA / 'Public'):
+            # Only the service user creates directories inside its writable data tree.
+            subprocess.run(['/usr/bin/mkdir', '-m', '700', str(DATA / 'Public')],
+                           user=account.pw_uid, group=account.pw_gid, extra_groups=[], check=True)
+        pools = [{'id':'data', 'name':'Data', 'path':str(DATA), 'writable':True, 'shared':'Public'}]
+        if not exists(SITE / 'pools.json'):
+            atomic(SITE / 'pools.json', json.dumps(pools).encode(), account=account)
+        atomic(ENV, ('RBAY_TOKEN=' + secrets.token_hex(32) + '\n').encode())
+    token()
+
+
+def install(binary, sha):
+    directory(CONFIG, 0o700)
+    directory(TOOL.parent)
+    directory(UNITS)
+    wants = directory(UNITS / 'multi-user.target.wants') / SERVICE
+    files = [(TOOL, SELF, 0o755), (UNITS / INIT, SELF.with_name(INIT), 0o644),
+             (UNITS / SERVICE, SELF.with_name(SERVICE), 0o644)]
+    payload = [(dest, read(src), mode) for dest, src, mode in files]
+    current = selected('current')
+    require(current in (None, sha), 'Already installed; use upgrade')
+    for dest, contents, _ in payload:
+        require(not exists(dest) or read(dest) == contents, 'Existing file differs: ' + str(dest))
+    require(not exists(wants) or os.readlink(wants) == '../' + SERVICE, 'Unexpected enablement link')
+    if not LIVE:
+        require(not exists(ENV), 'Do not distribute a personalized image')
+    stage(binary, sha)
+    for dest, contents, mode in payload:
+        if not exists(dest):
+            atomic(dest, contents, mode)
+    if not current:
+        point('current', sha)
+    if not exists(wants):
+        link(wants, '../' + SERVICE)
+    if LIVE:
+        system('daemon-reload')
+        restart(sha)
+    print('current=' + sha)
+    print('state=' + ('healthy' if LIVE else 'staged'))
+
+
+def switch(new):
+    old = selected('current')
+    require(old and new and old != new, 'No different release available')
+    verified(new)
+    if LIVE:
+        system('start', INIT)
+    # The boot service also uses this record after a power failure.
+    atomic(PENDING, old.encode())
+    try:
+        point('current', new)
+        restart(new)
+        point('previous', old)
+    except BaseException:
+        point('current', old)
+        PENDING.unlink()
+        sync_dir(APP)
+        restart(old)
+        raise Error('Release rejected; previous release restored')
+    PENDING.unlink()
+    sync_dir(APP)
+    print('current=' + new)
+    print('previous=' + old)
+    print('state=' + ('healthy' if LIVE else 'staged'))
+
+
+def snapshot():
+    user_dir(SITE, user(), False)
+    data = {name:read(SITE / name).decode(errors="surrogateescape") if exists(SITE / name) else None for name in FILES}
+    encoded = json.dumps(data, ensure_ascii=True, sort_keys=True).encode()
+    key = digest(encoded)
+    snapshots = directory(CONFIG / 'backups', 0o700)
+    dest = snapshots / (key + '.json')
+    if not exists(dest):
+        atomic(dest, encoded)
+    require(read(dest, 4*1024*1024, True) == encoded, 'Snapshot verification failed')
+    return key, data
+
+
+def restore(key):
+    directory(CONFIG / 'backups', 0o700, create=False)
+    encoded = read(CONFIG / 'backups' / (identifier(key) + '.json'), 4*1024*1024, True)
+    require(digest(encoded) == key, 'Backup digest mismatch')
+    replacement = json.loads(encoded)
+    require(set(replacement)==set(FILES) and replacement['pools.json'], 'Invalid snapshot')
+    current = selected('current')
+    verified(current)
+    account = user()
+    def put(data):
+        for name in FILES:
+            if data[name] is not None:
+                atomic(SITE / name, data[name].encode(errors="surrogateescape"), account=account)
+            elif exists(SITE / name):
+                (SITE / name).unlink()
+                sync_dir(SITE)
+        restart(current)
+    system('stop', SERVICE)
+    try:
+        before, original = snapshot()
+    except BaseException:
+        restart(current)
+        raise
+    print('before_restore=' + before)
+    try:
+        put(replacement)
+    except BaseException:
+        put(original)
+        raise Error('Configuration rejected; original restored')
+    print('state=healthy')
+
+
+def main():
+    if not LIVE:
+        require(CMD in ('install','status','upgrade','rollback'), 'This operation requires a live installation')
+    if CMD in ('install', 'upgrade'):
+        binary = read(Path(ARGS[0]), 128 * 1024 * 1024)
+        verify(binary, ARGS[1])
+    directory(APP, create=(CMD=='install'))
+    # Initializing systemd during a live install must not wait on its parent.
+    guard = CONFIG if CMD=='prepare' else APP
+    directory(guard, create=False)
+    lock = os.open(guard, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if CMD=='install':
+        install(binary, ARGS[1])
+    elif CMD=='prepare':
+        prepare()
+    else:
+        directory(CONFIG, 0o700, create=False)
+        if LIVE:
+            directory(HOME, create=False)
+        require(not exists(PENDING), 'Interrupted update; run rbayctl prepare first')
+        current = selected('current')
+        require(current, 'No installation found')
+        if CMD=='status':
+            verified(current)
+            print('current=' + current)
+            print('previous=' + (selected('previous') or 'none'))
+            if LIVE:
+                healthy(current)
+            print('state=' + ('healthy' if LIVE else 'staged'))
+        elif CMD=='upgrade':
+            verified(current)
+            stage(binary, ARGS[1])
+            switch(ARGS[1])
+        elif CMD=='rollback':
+            switch(selected('previous'))
+        elif CMD=='backup':
+            print('backup=' + snapshot()[0])
+        elif CMD=='restore':
+            restore(ARGS[0])
+
+
+try:
+    main()
+except Error as err:
+    sys.exit('rbayctl: ' + str(err))
+except OSError as err:
+    sys.exit('rbayctl: ' + (err.strerror or 'filesystem operation failed'))
+except (KeyError, ValueError, TypeError, subprocess.SubprocessError):
+    sys.exit('rbayctl: command or configuration rejected')
+PY

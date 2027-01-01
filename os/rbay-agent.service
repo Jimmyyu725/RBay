@@ -1,0 +1,37 @@
+[Unit]
+Description=RBay storage and web console
+Requires=rbay-init.service
+After=rbay-init.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=exec
+User=rbay
+Group=rbay
+EnvironmentFile=/etc/rbay/agent.env
+Environment=RBAY_PORT=8791 RBAY_WEB=1 RBAY_SITE=/var/lib/rbay/site RBAY_FILES_WRITE=1 RBAY_DOCKER=0
+UnsetEnvironment=RBAY_MANAGE RBAY_FILES_ROOT RBAY_SERVICES_FILE
+ExecStart=/opt/rbay/current/rbay-agent
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=45
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rbay/site /var/lib/rbay/data
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

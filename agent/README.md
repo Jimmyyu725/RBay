@@ -19,8 +19,9 @@ export RBAY_TOKEN="$(openssl rand -hex 32)"
 | `RBAY_TOKEN` | 是 | 24 至 1024 个可打印 ASCII 字符，不能有空格或换行。不合格就拒绝启动，任何输出都不会显示它 |
 | `RBAY_PORT` | 否 | 端口，默认 `8791` |
 | `RBAY_WEB` | 否 | 设为 `1` 时提供静态登录页和控制台，默认关闭 |
+| `RBAY_SITE` | 否 | 多池私有站点目录；与单目录模式互斥 |
 | `RBAY_FILES_ROOT` | 否 | 已存在的专用目录的绝对路径，默认不开放文件访问 |
-| `RBAY_FILES_WRITE` | 否 | 设为 `1` 允许写文件和修改容量策略，必须同时配置目录，默认只读 |
+| `RBAY_FILES_WRITE` | 否 | 设为 `1` 允许写文件和修改容量策略，必须同时配置目录或站点，默认只读 |
 | `RBAY_DOCKER` | 否 | 设为 `1` 才读取容器列表，默认关闭 |
 | `RBAY_MANAGE` | 否 | 不设或留空时 Docker 只读；只有同时设置 `RBAY_DOCKER=1` 才能指定 `containers`。其他组合启动时退出 2 |
 | `RBAY_SERVICES_FILE` | 否 | 本地 JSON 文件，内容是对象数组，启动时读一次，由 `/api/services` 原样返回，最大 64 KiB |
@@ -35,9 +36,36 @@ ssh -N -L 8791:127.0.0.1:8791 user@server.example
 
 然后让客户端连接 `http://127.0.0.1:8791`。HTTP 本身不加密，不要用端口转发或反向代理把它直接放到公网。
 
+## 多存储池、成员与网络共享
+
+单目录模式继续使用 `RBAY_FILES_ROOT`。管理多池时，改用 `RBAY_SITE` 指向现有私有目录（权限 0700），两者互斥。它与各池不能重叠，也不能由两个进程同时使用。管理员可用 Mac 或 Web 控制台；成员使用 Web 控制台。
+
+例如，把下列内容保存为站点目录中的 `pools.json`，确认所有目录都已建立并归服务账号管理，再设置 `RBAY_SITE`、`RBAY_WEB=1`、`RBAY_FILES_WRITE=1` 和管理员令牌，启动采集端：
+
+```json
+[
+  {"id":"team","name":"团队资料","path":"/srv/rbay/team","writable":true,"shared":"Public"},
+  {"id":"archive","name":"冷备份","path":"/mnt/archive","mount":true}
+]
+```
+
+- 每个池指向**已有目录或挂载点**，也可为站点目录的同级目录名。支持 1 至 16 个互不包含的池。将 `mount` 设为 `true` 表示该路径本身必须是挂载点，未挂载则拒绝启动。可用它防止磁盘缺席时误写系统盘。池容量来自所在文件系统，本身不创建 RAID 或硬配额。多个目录可能共用一块盘，请勿相加。
+- 进入「存储空间」切换池、设置容量预警和保留空间。仅当全局写入开关、池的 `writable` 和成员授权都允许时，该成员才能写入。不同池的回收站和容量策略分开。管理员即使只读也可管理成员和共享草稿；这些操作会写入私有站点，文件开关只限制数据写入。
+- 「成员管理」创建令牌时只显示一次，建议立即保存到密码管理器。成员名、池 ID 与 SMB 账号为小写英文字母开头的 1 至 32 个小写字母、数字、连字符或下划线。成员令牌只以摘要保存。成员只能按授权访问池内文件和回收站，不能读取主机监控、容器或配置，不能更改容量策略。修改权限对新请求生效；已开始的传输可能完成。撤销成员后原令牌失效。单个站点最多 64 位成员。
+- 文件 API 及更新容量策略时必传 `X-RBay-Pool: team` 这样的请求头；不会自动回退到其他池。`GET /api/session` 返回身份、版本以及授权池。管理员使用 `GET /api/admin/access` 读取版本号、成员、规则和预览，用 `POST /api/admin/access` 提交 `{"revision":0,"edit":{"action":"invite","name":"alex","pool":"team","access":"read"}}`。版本号冲突返回 409，应刷新后重新核对。另有 `grant`（按成员和池设为 `none/read/write`）、`revoke`（指定成员名）和 `share`（指定 `pool/protocol/subject/access`）操作。
+- 站点保存的 `access.json` 绑定受控目录的路径和目录身份；不要手改或将其放进共享池。更换池、恢复旧配置前先在控制台撤销相关成员权限与导出规则，并另行备份站点。此处的备份不包含用户数据。
+
+### SMB 和 NFS
+
+`shared` 只允许指定一个已有的直接子目录，例如上例的 `/srv/rbay/team/Public`。控制台禁止重命名或回收这个目录本身。只用独立、可信、本地的目录，避免额外的子挂载。上传的临时文件和回收站位于共享子目录之外。
+
+1. 在「网络共享」选协议、池和权限。SMB 指定已有 Samba 系统账号；NFS 指定单个受信任的内网 IPv4 客户端。NFS 规则按客户端地址而非成员身份授权，使用匿名 UID/GID 65534。仅在受信任网络使用。
+2. 预览并下载 `rbay.conf` 或 `rbay.exports`。它们只是配置片段，保存不会启动服务，也不会安装依赖或创建系统账号。管理员须核对系统账号、目录遍历权限、文件所有权与宿主机防火墙；RBay OS 的默认数据目录仅服务账号可访问。另设专用共享目录，授予必要的最小权限。不要直接放宽整个站点或管理员配置目录权限。
+3. 先在测试机核对现有共享与重名冲突。SMB 用 `testparm` 检查包含该片段的完整配置；NFS 使用独立的 `.exports` 文件并通过 `exportfs -v` 复核。更改或移除规则后要重新应用配置，**撤销 Web 成员不会撤销 SMB 或 NFS 访问**。网络服务写入也不经过 RBay 上传空间检查。语法参考 [Samba 配置手册](https://www.samba.org/samba/docs/current/man-html/smb.conf.5.html) 与 [Debian exports(5)](https://manpages.debian.org/trixie/nfs-kernel-server/exports.5.en.html)。
+
 ## Web 控制台与文件工作区
 
-**本机试用**：源码根目录运行 `./scripts/try-console.sh`，或在 Mac 二进制包中运行 `RBay Console.command`。按提示自定一个临时令牌，等出现 `listening` 后访问 `http://127.0.0.1:18791/console/`。每次使用全新的演示目录，示例文件为 `Documents/Hello.txt`；按 Ctrl+C 停止，演示文件保留在启动时显示的位置。试用脚本不会读取现有的目录、令牌或 Docker 配置。
+**本机试用**：源码根目录运行 `./scripts/try-console.sh`，或在 Mac 二进制包中运行 `RBay Console.command`。按提示自定一个临时令牌，等出现 `listening` 后访问 `http://127.0.0.1:18791/console/`。每次只开放全新演示目录里的两个池：可读写 Team 和只读 Archive，示例文件为 Team 中的 `Documents/Hello.txt`；按 Ctrl+C 停止，演示文件保留在启动时显示的位置。试用脚本不会读取现有的目录、令牌或 Docker 配置。
 
 **连接已有目录**：使用仅有必要权限的普通账号。选择独立、本地、没有子挂载且不由不受信任用户修改的目录，不要选系统目录、个人主目录或备份根目录。先按上文设好 `RBAY_TOKEN`，在已解压的二进制包目录运行：
 

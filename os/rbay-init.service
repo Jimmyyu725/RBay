@@ -1,0 +1,11 @@
+[Unit]
+Description=Prepare private RBay identity and storage
+After=local-fs.target systemd-random-seed.service
+Before=rbay-agent.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+UMask=0077
+LimitCORE=0
+ExecStart=/usr/local/sbin/rbayctl prepare
