@@ -6,7 +6,7 @@
 
 [English](docs/README.en.md) · **简体中文** · [繁體中文](docs/README.zh-Hant.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Français](docs/README.fr.md) · [Italiano](docs/README.it.md) · [Nederlands](docs/README.nl.md) · [Polski](docs/README.pl.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Русский](docs/README.ru.md)
 
-RBay 是由 Rust 语言编写的 NAS 监控与管理工具。原生 macOS 客户端基于 GPUI 构建，可实时查看 CPU 和内存使用率、磁盘读写、网络流量及 Docker 容器状态。采集端支持 Linux 和 macOS，默认只读。无需云端账号，打开应用即可体验离线演示。
+RBay 是用 Rust 编写的 NAS 监控与管理工具。可直接连接已有主机，也可以从[基于 Debian 13 的 RBay OS 虚拟机镜像](os/README.md)启动。原生 macOS 客户端基于 GPUI 构建，可实时查看 CPU 和内存使用率、磁盘读写、网络流量及 Docker 容器状态。采集端支持 Linux 和 macOS，默认只读。无需云端账号，打开应用即可体验离线演示。
 
 ## 三种启动方式
 
@@ -74,7 +74,7 @@ open dist/RBay.app
 
 在 `RBAY_WEB=1` 模式下，用 `RBAY_SITE` 代替 `RBAY_FILES_ROOT`，指向包含 `pools.json` 的私有目录。每个存储池对应一个已有目录或挂载点。管理员可在 Mac 的「共享文件」页打开「成员管理」或「网络共享」。成员用独立令牌登录 Web 控制台，只能按各池权限访问文件。SMB/NFS 规则只生成配置草稿，核对后须在服务器上手动应用。
 
-RBay OS 基于 Debian 13。ARM64 和 amd64 的可启动虚拟磁盘镜像构建方法见 `os/IMAGE.md`；安装、升级、回滚与恢复见 `os/INSTALL.md`。
+RBay OS 支持 ARM64 与 AMD64。可先阅读[虚拟机快速上手](os/README.md)，也可以将服务[安装到已有 Debian 主机](os/INSTALL.md)。应用回滚、[系统包维护](os/UPDATES.md)和[关机整盘备份恢复](os/RECOVERY.md)是三种不同操作。
 
 ## 界面语言
 

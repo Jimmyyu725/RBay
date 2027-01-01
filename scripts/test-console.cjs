@@ -186,7 +186,12 @@ async function exerciseSite(browser) {
     const screen=async name=>{if(audit)await page.screenshot({path:path.join(audit,name+'.png'),fullPage:true})};
     const nav=async id=>page.locator('[data-page="'+id+'"]').click();
     const confirm=async()=>{
+      // Wait for this exact mutation and the subsequent render. The prior
+      // invitation may have left a successful notification on screen.
+      const saved=page.waitForResponse(r=>r.url().endsWith('/api/admin/access')&&r.request().method()==='POST');
       await page.locator('#apply').click();
+      assert.equal((await saved).status(),200);
+      await page.locator('#refresh:enabled').waitFor();
       await page.locator('#feedback').getByText('Done').waitFor();
     };
     await page.locator('.entry').getByText('team.txt').waitFor();

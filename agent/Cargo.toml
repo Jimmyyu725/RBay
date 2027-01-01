@@ -1,6 +1,6 @@
 [package]
 name = "rbay-agent"
-version = "0.8.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.95"
 description = "RBay telemetry, file and storage services with an optional local console"

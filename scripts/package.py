@@ -16,6 +16,12 @@ os.chdir(Path(__file__).resolve().parent.parent)
 VERSION = tomllib.loads(Path('Cargo.toml').read_text())['package']['version']
 NAME = f'RBay-{VERSION}'
 OUT = Path(os.environ.get('RBAY_DIST') or 'dist')
+OS_FILES = [Path('os') / name for name in (
+    'README.md', 'IMAGE.md', 'INSTALL.md', 'MAC-SEED.md', 'UPDATES.md', 'RECOVERY.md',
+    'rbayctl', 'rbay-init.service', 'rbay-agent.service', 'build-image.sh', 'make-seed.sh',
+    'make-seed-mac.sh', 'debian-update.sh', 'vm-recovery.sh', 'test-rbayctl.py',
+    'test-image.py', 'test-seed-mac.sh', 'test-recovery.py', 'test-boot.sh', 'test-guest.py',
+)]
 
 
 def run(*args: str) -> bytes:
@@ -71,6 +77,14 @@ def main() -> None:
     subprocess.run(['git','archive','--format=zip','--prefix',f'rbay-{VERSION}/',
                     '--output',str(src),'HEAD'],check=True)
     files.append(src)
+    toolkit=OUT/f'RBay-OS-{VERSION}-tools.zip'
+    with zipfile.ZipFile(toolkit,'w',zipfile.ZIP_DEFLATED) as z:
+        for tool in [*OS_FILES, Path('LICENSE')]:
+            if tool.is_symlink() or not tool.is_file():
+                raise ValueError(f'Expected a regular file: {tool}')
+            portable(tool.read_bytes())
+            z.write(tool,f'RBay-OS-{VERSION}-tools/{tool.name}')
+    files.append(toolkit)
     app=OUT/'RBay.app'
     agent=OUT/'rbay-agent'
     if app.exists() and agent.exists() and platform.system()=='Darwin':
@@ -87,6 +101,8 @@ def main() -> None:
                     z.write(path,root+str(path.relative_to(OUT)))
             z.write('LICENSE',root+'LICENSE')
             z.write('scripts/try-console.sh',root+'RBay Console.command')
+            for tool in OS_FILES:
+                z.write(tool,root+tool.as_posix())
             for guide in [Path('README.md'), *sorted(Path('docs').glob('README.*.md')),
                           Path('agent/README.md'), Path('assets/mark.svg')]:
                 data=guide.read_bytes()
@@ -104,6 +120,8 @@ def main() -> None:
         docs=notices(f'{arch}-unknown-linux-musl',['agent/Cargo.toml'])
         with tarfile.open(dest,'w:gz') as tar:
             for name, data, mode in [('rbay-agent',binary.read_bytes(),0o755),
+                                     ('rbay-agent.sha256',(hashlib.sha256(binary.read_bytes()).hexdigest()+'  rbay-agent\n').encode(),0o644),
+                                     *((p.as_posix(),p.read_bytes(),0o755 if os.access(p,os.X_OK) else 0o644) for p in OS_FILES),
                                      ('LICENSE',Path('LICENSE').read_bytes(),0o644),
                                      ('README.md',Path('agent/README.md').read_bytes(),0o644),
                                      ('THIRD-PARTY.txt',docs,0o644)]:
@@ -112,7 +130,22 @@ def main() -> None:
                 info.mode=mode
                 tar.addfile(info,io.BytesIO(portable(data)))
         files.append(dest)
-    checksum=''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n' for f in files)
+    # Only include an explicit, externally verified pair of unbooted images,
+    # never any instance, seed, snapshot, SSH key or other file in the output directory.
+    if os.environ.get('RBAY_OS_IMAGES') == '1':
+        for arch in ('arm64','amd64'):
+            disk=OUT/f'RBay-OS-{VERSION}-{arch}.qcow2'
+            if disk.is_symlink() or not disk.is_file():
+                raise ValueError(f'Expected standalone disk: {disk.name}')
+            with disk.open('rb') as stream:
+                signature=hashlib.file_digest(stream,'sha256').hexdigest()
+            if signature!=os.environ.get('RBAY_IMAGE_'+arch.upper()+'_SHA256'):
+                raise ValueError(f'Unverified image: {disk.name}')
+            files.append(disk)
+    checksum=''
+    for path in files:
+        with path.open('rb') as f:
+            checksum+=f"{hashlib.file_digest(f,'sha256').hexdigest()}  {path.name}\n"
     (OUT/'SHA256SUMS').write_text(checksum)
     print(checksum,end='')
 

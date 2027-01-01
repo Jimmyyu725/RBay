@@ -12,8 +12,9 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 work=$(mktemp -d "$PWD/boot-$arch.XXXXXXXX")
 echo "Boot log: $work/serial"
 case "$arch" in
-  arm64) cmd=(qemu-system-aarch64 -M virt,gic-version=3 -cpu max -bios /usr/share/qemu-efi-aarch64/QEMU_EFI.fd) ;;
-  amd64) cmd=(qemu-system-x86_64 -M q35 -cpu max) ;;
+  arm64) cmd=(qemu-system-aarch64 -smp 2 -accel tcg,thread=multi -M virt,gic-version=3 -cpu max -bios /usr/share/qemu-efi-aarch64/QEMU_EFI.fd) ;;
+  # A single TCG CPU avoids a timer stall on nested x86-on-ARM runs.
+  amd64) cmd=(qemu-system-x86_64 -smp 1 -accel tcg,thread=single -M pc -cpu qemu64 -rtc clock=vm) ;;
   *) exit 2 ;;
 esac
 pid=
@@ -45,7 +46,7 @@ client() {
         -o ConnectTimeout=4 -o ServerAliveInterval=15 -i "$work/id" -p "$port" rbadm@127.0.0.1 "$@"
 }
 boot(){
-    "${cmd[@]}" -smp 2 -accel tcg,thread=multi -m 1408 -display none -monitor none -no-reboot \
+    "${cmd[@]}" -m 1408 -display none -monitor none -no-reboot \
         -serial "file:$work/serial" -device virtio-rng-pci \
         -drive "if=none,id=os,file=$work/guest.qcow2,format=qcow2" -device virtio-blk-pci,drive=os,bootindex=0 \
         -drive "if=none,id=seed,file=$work/seed.iso,format=raw,readonly=on" -device virtio-blk-pci,drive=seed \
@@ -67,6 +68,7 @@ boot
 client 'sudo -n /usr/local/sbin/rbayctl status' || {
     client 'sudo -n journalctl -u rbay-agent -u rbay-init --no-pager -n 16' >&2; exit 1;
 }
+client 'if test -x /usr/local/sbin/rbay-debian-update; then sudo -n /usr/local/sbin/rbay-debian-update --dry-run; fi'
 client 'cat > ./accept.py' <"$here/test-guest.py"
 client "sudo -n python3 -I ./accept.py first $version"
 if [[ $# == 5 ]]; then

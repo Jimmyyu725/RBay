@@ -65,7 +65,7 @@
     already_exists:'web_conflict', reserved_space:'web_reserved', write_busy:'web_busy',
     limit_exceeded:'web_limit', 'auto-remove container':'action_autoremove',
     'another action is running':'action_busy', 'not found':'action_missing',
-    'docker failed':'action_unknown', filesystem_error:'web_web_error', stale_revision:'action_stale'
+    'docker failed':'action_unknown', filesystem_error:'web_web_error', stale_revision:'refresh'
   };
   async function request(path, method='GET', data, binary=false, selected=state.pool) {
     const controller = new AbortController();
@@ -114,7 +114,7 @@
     for(const req of state.requests) req.abort();
     clearTimeout(state.expiry);
     state.active=false; state.token=''; state.busy=false; state.folder=''; state.recover=false;
-    state.session=null; state.pool='';
+    state.session=null; state.pool=''; $('release').textContent='';
     $('nav').replaceChildren();
     if ($('prompt').open) $('prompt').close();
     if ($('invitation').open) $('invitation').close();
@@ -143,6 +143,7 @@
   }
   function setSession(session) {
     state.session=session;
+    $('release').textContent='v'+session.version;
     if (!session.pools.some(pool=>pool.id===state.pool)) {
       state.pool=(session.pools.find(p=>p.workspace.writable)??session.pools[0])?.id??'';
       state.folder='';

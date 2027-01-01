@@ -2,6 +2,8 @@
 
 成品是基于 Debian 13 的独立 QCOW2 系统盘，不是裸机安装 ISO。内核、引导器及 cloud-init 来自 Debian；RBay 以 systemd 服务运行。系统盘不包含固定的管理令牌或用户密钥。另建一张小型 NoCloud 登录盘，首次开机时一起挂载。
 
+同目录需要保留 `debian-update.sh`、`rbayctl` 和两份 systemd 单元。构建器在隔离 Linux 主机中运行，根分区的临时挂载点使用不含用户目录的随机路径。
+
 ## 已有成品系统盘
 
 准备 Python 3、OpenSSH、xorriso、QEMU 及与目标架构相符的固件。下面以 **ARM64**、Debian 13 上的 QEMU 为例；请先核对下载包的校验和。每个实例都从未开机的原盘创建自己的工作副本，避免复制已生成的登录身份。
@@ -10,7 +12,7 @@
 sudo apt-get install qemu-utils qemu-system-arm qemu-efi-aarch64 openssh-client xorriso python3
 ./make-seed.sh rbadmin ~/.ssh/id_ed25519.pub rbadmin.iso
 vm=$(mktemp -d ./rbay-instance.XXXXXXXX) || exit 1
-cp --sparse=always RBay-arm64.qcow2 "$vm/instance.qcow2" || exit 1
+cp --sparse=always RBay-OS-1.0.0-arm64.qcow2 "$vm/instance.qcow2" || exit 1
 qemu-img resize "$vm/instance.qcow2" 8G || exit 1
 qemu-system-aarch64 -machine virt -cpu max -m 2048 -smp 2 -nographic \
   -bios /usr/share/qemu-efi-aarch64/QEMU_EFI.fd \
@@ -53,7 +55,7 @@ agent=rbay-agent-linux-aarch64
 read -rp 'Agent SHA-256: ' agent_hash
 read -rp 'Debian SHA-512: ' base_hash
 ./build-image.sh --check "$base" "$agent" "$agent_hash" "$base_hash"
-sudo ./build-image.sh "$base" "$agent" RBay-arm64.qcow2 "$agent_hash" "$base_hash"
+sudo ./build-image.sh "$base" "$agent" RBay-OS-1.0.0-arm64.qcow2 "$agent_hash" "$base_hash"
 ```
 
 `--check` 只验证两个文件的摘要、镜像头和 ELF 头，不挂载也不验证能否开机。完整构建还会：

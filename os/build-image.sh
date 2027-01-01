@@ -89,7 +89,7 @@ here=$(cd -P -- "$(dirname -- "$0")" && pwd)
 for cmd in python3 qemu-img losetup blkid mount umount mountpoint; do
     command -v "$cmd" >/dev/null || die "missing $cmd"
 done
-for f in "$1" "$2" "$here/rbayctl" "$here"/rbay-{init,agent}.service; do
+for f in "$1" "$2" "$here/rbayctl" "$here/debian-update.sh" "$here"/rbay-{init,agent}.service; do
     [[ -f $f && ! -L $f ]] || die "missing, linked or non-regular input: $f"
 done
 [[ -x "$here/rbayctl" ]] || die 'rbayctl must be executable'
@@ -97,7 +97,9 @@ done
 outdir=$(cd -P -- "$(dirname -- "$3")" && pwd)
 output="$outdir/$(basename -- "$3")"
 work=$(mktemp -d "$outdir/.rbay-image.XXXXXXXX")
-root="$work/root"
+# ext4 records its last mount path in the superblock and journal. Use a
+# neutral, private mount point, never a personal home or build directory.
+root=$(mktemp -d /run/rbay-mount.XXXXXXXX)
 raw="$work/disk.raw"
 ready="$work/built.qcow2"
 loop=
@@ -128,7 +130,6 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT HUP TERM
 
-mkdir "$root"
 cp --sparse=always --reflink=auto -- "$1" "$work/base"
 install -m 0755 -- "$2" "$work/agent"
 info=$(check_inputs "$work/base" "$work/agent" "$4" "$5")
@@ -171,7 +172,7 @@ validate(header[:4] == b'\x7fELF' and int.from_bytes(header[18:20], 'little') ==
          {'arm64': 183, 'amd64': 62}[arch], 'agent and guest architectures differ')
 for name in ['usr/bin/cloud-init', 'usr/sbin/sshd', 'usr/bin/python3', 'usr/lib/systemd/systemd']:
     validate((root/name).is_file(), 'missing guest component: ' + name)
-for name in ['etc/cloud/cloud-init.disabled', 'etc/rbay', 'opt/rbay', 'etc/rbay-image',
+for name in ['usr/local/sbin/rbay-debian-update', 'etc/cloud/cloud-init.disabled', 'etc/rbay', 'opt/rbay', 'etc/rbay-image',
              'etc/issue.d/70-rbay.issue', 'etc/ssh/sshd_config.d/00-rbay.conf']:
     p = root/name
     validate(not p.exists() and not p.is_symlink(), 'expected a pristine cloud base')
@@ -189,6 +190,7 @@ ctl="$root/usr/local/sbin/rbayctl"
    -f $root/etc/systemd/system/rbay-init.service && ! -e $root/etc/rbay/agent.env &&
    ! -L $root/etc/rbay/agent.env ]] || die 'unexpected offline installation layout'
 (( 8#$(stat -c '%a' "$ctl") & 0100 )) || die 'rbayctl missing owner execute permission'
+install -m 0755 "$here/debian-update.sh" "$root/usr/local/sbin/rbay-debian-update"
 mkdir -p "$root/etc/issue.d" "$root/etc/ssh/sshd_config.d"
 chmod 0755 "$root/etc/issue.d" "$root/etc/ssh/sshd_config.d"
 cat >"$root/etc/issue.d/70-rbay.issue" <<'EOF'

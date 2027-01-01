@@ -145,3 +145,5 @@ hr{border:none;background:var(--line);height:1px;margin:16px 0}
 #invitation input{font:13px ui-monospace,monospace}
 #invitation button{width:100%}
 @media(max-width:540px){.grant strong{flex-basis:100%}.grant select{flex:1}.poolbar{padding:13px}}
+#release{font-size:11px;letter-spacing:0;font-weight:550}
+@media(max-width:800px){#release{display:none}}
