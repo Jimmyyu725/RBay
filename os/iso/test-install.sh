@@ -112,6 +112,9 @@ pid=
 grep -aq 'RBAY_INSTALL_STAGED' install.serial
 grep -aq 'successfully loaded preseed file from file:///cdrom/rbay/preseed.cfg' install.serial
 echo 'D-I: target staged without preinstalled credential'
+# A default emulated IDE CD-ROM can report a phantom size with no disc.
+# Disable implicit devices on this independent x86 boot.
+if [[ $arch == amd64 ]]; then vm+=(-nodefaults -vga std); fi
 port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
 client(){
     ssh -T -o UserKnownHostsFile="$PWD/known_hosts" -o GlobalKnownHostsFile=/dev/null \
@@ -130,7 +133,16 @@ for ((i=0;i<130;i++)); do
     if client 'systemctl is-active --quiet rbay-agent' </dev/null > /dev/null 2>login.log; then break; fi
     sleep 2
 done
-client 'set -e; uname -m; cat /etc/debian_version; findmnt -n -o SOURCE /; if [ -d /sys/firmware/efi ]; then echo UEFI; else echo BIOS; fi; test ! -e /dev/sr0; systemctl is-active ssh; systemctl is-enabled rbay-agent'
+client 'set -e
+    uname -m
+    cat /etc/debian_version
+    findmnt -n -o SOURCE /
+    if [ -d /sys/firmware/efi ]; then echo UEFI; else echo BIOS; fi
+    lsblk -n -o NAME,TYPE,SIZE
+    if lsblk -n -o TYPE | grep -qx rom; then exit 1; fi
+    echo "No optical medium"
+    systemctl is-active ssh
+    systemctl is-enabled rbay-agent'
 client 'umask 077; cat >validate.py' <<'PY'
 import http.client
 import json
