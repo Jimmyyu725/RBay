@@ -74,7 +74,7 @@ open dist/RBay.app
 
 在 `RBAY_WEB=1` 模式下，用 `RBAY_SITE` 代替 `RBAY_FILES_ROOT`，指向包含 `pools.json` 的私有目录。每个存储池对应一个已有目录或挂载点。管理员可在 Mac 的「共享文件」页打开「成员管理」或「网络共享」。成员用独立令牌登录 Web 控制台，只能按各池权限访问文件。SMB/NFS 规则只生成配置草稿，核对后须在服务器上手动应用。
 
-RBay OS 支持 ARM64 与 AMD64。可先阅读[虚拟机快速上手](os/README.md)，也可以将服务[安装到已有 Debian 主机](os/INSTALL.md)。应用回滚、[系统包维护](os/UPDATES.md)和[关机整盘备份恢复](os/RECOVERY.md)是三种不同操作。
+RBay OS 支持 ARM64 与 AMD64。要直接安装在物理机上，请查看[裸机安装 ISO 指南](os/iso/README.md)。可先阅读[虚拟机快速上手](os/README.md)，也可以将服务[安装到已有 Debian 主机](os/INSTALL.md)。应用回滚、[系统包维护](os/UPDATES.md)和[关机整盘备份恢复](os/RECOVERY.md)是三种不同操作。
 
 ## 界面语言
 

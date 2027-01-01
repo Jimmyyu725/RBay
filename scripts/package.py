@@ -20,6 +20,9 @@ OS_FILES = [Path('os') / name for name in (
     'README.md', 'IMAGE.md', 'INSTALL.md', 'MAC-SEED.md', 'UPDATES.md', 'RECOVERY.md',
     'rbayctl', 'rbay-init.service', 'rbay-agent.service', 'build-image.sh', 'make-seed.sh',
     'make-seed-mac.sh', 'debian-update.sh', 'vm-recovery.sh', 'test-rbayctl.py',
+    'iso/README.md', 'iso/build-iso.py', 'iso/verify-iso.py', 'iso/preseed.cfg',
+    'iso/install.sh', 'iso/rbay.issue', 'iso/test-iso.py', 'iso/test-boot-menu.py',
+    'iso/test-install.sh',
     'test-image.py', 'test-seed-mac.sh', 'test-recovery.py', 'test-boot.sh', 'test-guest.py',
 )]
 
@@ -82,8 +85,15 @@ def main() -> None:
         for tool in [*OS_FILES, Path('LICENSE')]:
             if tool.is_symlink() or not tool.is_file():
                 raise ValueError(f'Expected a regular file: {tool}')
-            portable(tool.read_bytes())
-            z.write(tool,f'RBay-OS-{VERSION}-tools/{tool.name}')
+            rel=tool.relative_to('os') if tool.parent!=Path('.') else tool
+            data=portable(tool.read_bytes())
+            if rel.as_posix()=='iso/README.md':
+                # The standalone tools ZIP has a different document root.
+                data=data.replace(b'../../agent/README.md',b'../AGENT.md')
+                z.writestr(f'RBay-OS-{VERSION}-tools/AGENT.md',portable(Path('agent/README.md').read_bytes()))
+                z.writestr(f'RBay-OS-{VERSION}-tools/{rel}',data)
+            else:
+                z.write(tool,f'RBay-OS-{VERSION}-tools/{rel}')
     files.append(toolkit)
     app=OUT/'RBay.app'
     agent=OUT/'rbay-agent'
@@ -121,7 +131,9 @@ def main() -> None:
         with tarfile.open(dest,'w:gz') as tar:
             for name, data, mode in [('rbay-agent',binary.read_bytes(),0o755),
                                      ('rbay-agent.sha256',(hashlib.sha256(binary.read_bytes()).hexdigest()+'  rbay-agent\n').encode(),0o644),
-                                     *((p.as_posix(),p.read_bytes(),0o755 if os.access(p,os.X_OK) else 0o644) for p in OS_FILES),
+                                     *((p.as_posix(),p.read_bytes().replace(b'../../agent/README.md',b'../../README.md')
+                                        if p.as_posix()=='os/iso/README.md' else p.read_bytes(),
+                                        0o755 if os.access(p,os.X_OK) else 0o644) for p in OS_FILES),
                                      ('LICENSE',Path('LICENSE').read_bytes(),0o644),
                                      ('README.md',Path('agent/README.md').read_bytes(),0o644),
                                      ('THIRD-PARTY.txt',docs,0o644)]:

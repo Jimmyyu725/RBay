@@ -74,6 +74,8 @@ Aktiviere `RBAY_WEB=1` und gib mit `RBAY_SITE` anstelle von `RBAY_FILES_ROOT` ei
 
 Starte auf dem Mac `RBay Console.command`, um `Team` (Lesen und Schreiben) und `Archive` (nur Lesen) auszuprobieren. `os/IMAGE.md` beschreibt bootfähige virtuelle Festplattenabbilder auf Basis von Debian 13 für ARM64 und amd64. Installation, Aktualisierung, Rollback und Wiederherstellung sind in `os/INSTALL.md` beschrieben.
 
+Installations-ISO für echte Hardware: AMD64 (BIOS/UEFI) oder ARM64 (UEFI). Ziel manuell auswählen und vorher alle Daten sichern. [ISO · 简体中文](../os/iso/README.md)
+
 ## Sprache der Oberfläche
 
 Die Oberflächensprache lässt sich jederzeit in der Seitenleiste unter **Sprache** oder über das Menü **Language** umschalten. Verfügbar sind **Systemsprache** sowie 13 regionale Sprachoptionen; die Auswahl wirkt sofort und wird lokal auf dem Mac gespeichert. Für einen einzelnen Start lässt sich die Sprache per Parameter überschreiben:

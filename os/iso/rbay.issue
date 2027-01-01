@@ -1,0 +1,3 @@
+RBay OS 1.0.0 | Debian 13
+Local status: sudo /usr/local/sbin/rbayctl status
+SSH tunnel: forward 127.0.0.1:8791 and visit http://127.0.0.1:8791/console/

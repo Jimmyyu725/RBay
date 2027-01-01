@@ -10,9 +10,10 @@ check() (
     cargo test --locked
 )
 python3 scripts/check-languages.py
-for script in scripts/*.sh os/*.sh os/rbayctl; do bash -n "$script"; done
+for script in scripts/*.sh os/*.sh os/iso/*.sh os/rbayctl; do bash -n "$script"; done
 python3 os/test-rbayctl.py
 python3 os/test-image.py
+python3 os/iso/test-iso.py
 if [[ $(uname -s) == Linux && $EUID != 0 ]] && command -v qemu-img >/dev/null; then
     python3 os/test-recovery.py
 fi

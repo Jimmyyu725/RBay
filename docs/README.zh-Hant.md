@@ -80,6 +80,8 @@ open dist/RBay.app
 
 在 Mac 上執行 `RBay Console.command`，可試用可讀寫的 `Team` 與唯讀的 `Archive`。RBay OS 以 Debian 13 為基礎。ARM64 與 amd64 的可開機虛擬磁碟映像製作方式見 `os/IMAGE.md`；安裝、升級、回滾與復原見 `os/INSTALL.md`。
 
+實機安裝請使用 AMD64（BIOS/UEFI）或 ARM64（UEFI）安裝 ISO。請先備份所有資料，再手動確認目標磁碟。 [ISO · 简体中文](../os/iso/README.md)
+
 ## 介面語言
 
 可隨時於側邊欄語言選項或選單列 **Language** 切換介面語言，支援 **跟隨系統** 與 13 種地區語言選項，設定會儲存在本機 Mac 上。若只想在單次啟動時指定語言，可加上命令列參數（例如 `--lang ja`）。

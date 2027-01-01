@@ -80,6 +80,8 @@ With `RBAY_WEB=1`, set `RBAY_SITE` instead of `RBAY_FILES_ROOT` to a private dir
 
 Run `RBay Console.command` on Mac to try `Team` (read/write) and `Archive` (read-only). For bootable Debian 13 virtual disk images for ARM64 and amd64, see `os/IMAGE.md`. Installation, upgrades, rollback and recovery are covered in `os/INSTALL.md`.
 
+For a physical machine, use the AMD64 (BIOS/UEFI) or ARM64 (UEFI) installer ISO. Back up your data first and confirm the target disk manually. [ISO · 简体中文](../os/iso/README.md)
+
 ## Interface Language
 
 You can switch the interface language at any time from the sidebar language selector or the **Language** menu, with **System Default** plus 13 locale options saved locally on your Mac. To override the language for a single launch, pass `--lang` on the command line (for example, `--lang ja`).

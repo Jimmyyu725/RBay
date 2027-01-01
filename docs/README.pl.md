@@ -74,6 +74,8 @@ Po włączeniu `RBAY_WEB=1` użyj `RBAY_SITE` zamiast `RBAY_FILES_ROOT`, aby wsk
 
 Uruchom `RBay Console.command` na Macu, aby wypróbować `Team` (odczyt i zapis) i `Archive` (tylko odczyt). Tworzenie rozruchowych obrazów dysku wirtualnego opartych na systemie Debian 13 dla ARM64 i amd64 opisano w `os/IMAGE.md`. Instalację, aktualizację, powrót do poprzedniej wersji i odzyskiwanie opisano w `os/INSTALL.md`.
 
+Na fizycznym komputerze użyj obrazu instalacyjnego ISO dla AMD64 (BIOS/UEFI) lub ARM64 (UEFI). Najpierw wykonaj kopię zapasową i ręcznie potwierdź wybór dysku. [ISO · 简体中文](../os/iso/README.md)
+
 ## Język interfejsu
 
 Język interfejsu można przełączyć w dowolnej chwili w pasku bocznym (**Język**) lub w menu **Language**. Dostępna jest opcja **Zgodny z systemem** oraz 13 wariantów regionalnych; zmiana działa od razu i zapisuje się lokalnie na tym Macu. Dla pojedynczego uruchomienia język można wskazać parametrem:

@@ -74,6 +74,8 @@ Activeer `RBAY_WEB=1` en gebruik `RBAY_SITE` in plaats van `RBAY_FILES_ROOT` voo
 
 Start op de Mac `RBay Console.command` om `Team` (lezen en schrijven) en `Archive` (alleen lezen) te proberen. Zie `os/IMAGE.md` voor opstartbare virtuele schijfkopieën op basis van Debian 13 voor ARM64 en amd64 en `os/INSTALL.md` voor installatie, upgrades, terugdraaien en herstel.
 
+Gebruik op een fysieke machine de installatie-ISO voor AMD64 (BIOS/UEFI) of ARM64 (UEFI). Maak eerst een back-up en bevestig de doelschijf handmatig. [ISO · 简体中文](../os/iso/README.md)
+
 ## Interfacetaal
 
 Je kunt de taal op elk moment wijzigen via **Taal** in de zijbalk of het menu **Language**. De app ondersteunt **Volg systeem** plus 13 regionale taalopties; de keuze werkt direct en wordt op deze Mac opgeslagen. Voor één enkele start kun je de taal forceren met:

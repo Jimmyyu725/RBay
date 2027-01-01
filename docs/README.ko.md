@@ -80,6 +80,8 @@ open dist/RBay.app
 
 Mac에서 `RBay Console.command`를 실행하면 읽기 및 쓰기가 가능한 `Team`과 읽기 전용 `Archive`를 체험할 수 있습니다. Debian 13 기반 ARM64 및 amd64 부팅용 가상 디스크 이미지 제작은 `os/IMAGE.md`, 설치, 업그레이드, 롤백 및 복구는 `os/INSTALL.md`를 참조하세요.
 
+실제 장비에는 AMD64(BIOS/UEFI) 또는 ARM64(UEFI) 설치 ISO를 사용하세요. 먼저 데이터를 백업하고 대상 디스크를 직접 확인하세요. [ISO · 简体中文](../os/iso/README.md)
+
 ## 인터페이스 언어
 
 사이드바의 언어 선택 또는 메뉴의 **Language**에서 언제든 인터페이스 언어를 변경할 수 있습니다. **시스템 언어 따르기**와 13개 지역 언어 옵션을 지원하며 설정은 이 Mac에 저장됩니다. 한 번만 다른 언어로 실행하려면 `--lang ja`처럼 명령줄 옵션을 전달하세요.

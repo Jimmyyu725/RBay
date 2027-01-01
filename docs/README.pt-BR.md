@@ -82,6 +82,8 @@ Com `RBAY_WEB=1`, use `RBAY_SITE` em vez de `RBAY_FILES_ROOT` para indicar a pas
 
 No Mac, execute `RBay Console.command` para testar `Team` (leitura e gravação) e `Archive` (somente leitura). Consulte `os/IMAGE.md` para criar imagens de disco virtual inicializáveis baseadas no Debian 13 para ARM64 e amd64. O arquivo `os/INSTALL.md` descreve a instalação, a atualização, a reversão e a recuperação.
 
+Para instalar em uma máquina física, use a ISO AMD64 (BIOS/UEFI) ou ARM64 (UEFI). Faça backup dos dados e confirme manualmente o disco de destino. [ISO · 简体中文](../os/iso/README.md)
+
 ## Privacidade, dados e segurança
 
 - O Mac grava apenas nome do dispositivo, endereço, modo de conexão, caminhos SMB e links de serviços em `~/Library/Application Support/RBay/servers.json`. Não coloque segredos nesses campos. O token de acesso fica apenas na memória do processo durante a sessão e precisa ser informado novamente ao reiniciar. Remover um dispositivo altera apenas a configuração local do Mac.
